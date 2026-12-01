@@ -197,6 +197,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="metric"><div class="lbl">Giá vốn</div><div class="val" id="m-cogs">—</div><div class="cmp" id="cmp-cogs"></div></div>
   <div class="metric"><div class="lbl">Lợi nhuận gộp</div><div class="val green" id="m-profit">—</div><div class="cmp" id="cmp-profit"></div></div>
   <div class="metric"><div class="lbl">Gross Margin</div><div class="val green" id="m-gm">—</div><div class="cmp" id="cmp-gm"></div></div>
+  <div class="metric"><div class="lbl">Phí sàn</div><div class="val" id="m-fee">—</div><div class="cmp" id="cmp-fee"></div></div>
+  <div class="metric" title="CP0 = Doanh thu − Giá vốn − Phí sàn"><div class="lbl" style="white-space:nowrap">CP0 <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">= DT − GV − Phí sàn</span></div><div class="val green" id="m-cp0">—</div><div class="cmp" id="cmp-cp0"></div></div>
+  <div class="metric" title="CP0% = CP0 / Doanh thu"><div class="lbl">CP0 %</div><div class="val green" id="m-cp0pct">—</div><div class="cmp" id="cmp-cp0pct"></div></div>
   <div class="metric"><div class="lbl">Số đơn</div><div class="val" id="m-orders">—</div><div class="cmp" id="cmp-orders"></div></div>
   <div class="metric"><div class="lbl">DT/đơn TB</div><div class="val" id="m-avg">—</div><div class="cmp" id="cmp-avg"></div></div>
 </div>
@@ -204,6 +207,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <div class="tabs">
   <button class="tab active" onclick="switchTab('gm')">Gross Margin theo ngày</button>
   <button class="tab" onclick="switchTab('sku')">Break down theo SKU</button>
+  <button class="tab" onclick="switchTab('cat')">Break down theo Category</button>
 </div>
 
 <div id="loadingEl" class="loading" style="display:none">
@@ -285,6 +289,44 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </div>
   </div>
 </div>
+
+<!-- Page Category -->
+<div id="page-cat" class="page">
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div class="card-title" style="margin:0">Doanh thu & CP0 theo Category</div>
+      <div class="quick-btns">
+        <button class="quick-btn cat-level-btn active" data-level="large_category" onclick="setCatLevel('large_category')">Large</button>
+        <button class="quick-btn cat-level-btn" data-level="medium_category" onclick="setCatLevel('medium_category')">Medium</button>
+        <button class="quick-btn cat-level-btn" data-level="small_category" onclick="setCatLevel('small_category')">Small</button>
+      </div>
+    </div>
+    <div class="chart-wrap" id="catChartWrap" style="height:400px">
+      <canvas id="catChart" role="img" aria-label="Doanh thu và CP0 theo category"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Chi tiết theo Category</div>
+    <div class="tbl-wrap">
+      <table id="catTable">
+        <thead><tr>
+          <th onclick="sortTable('cat','category')">Category ↕</th>
+          <th onclick="sortTable('cat','qty')" style="text-align:right">SL ↕</th>
+          <th onclick="sortTable('cat','revenue')" style="text-align:right">Doanh thu ↕</th>
+          <th onclick="sortTable('cat','share')" style="text-align:right">Tỷ trọng DT ↕</th>
+          <th onclick="sortTable('cat','cogs')" style="text-align:right">Giá vốn ↕</th>
+          <th onclick="sortTable('cat','gm')" style="text-align:right">GM% ↕</th>
+          <th onclick="sortTable('cat','fee')" style="text-align:right">Phí sàn ↕</th>
+          <th onclick="sortTable('cat','cp0')" style="text-align:right">CP0 ↕</th>
+          <th onclick="sortTable('cat','cp0pct')" style="text-align:right">CP0% ↕</th>
+          <th onclick="sortTable('cat','orders')" style="text-align:right">Số đơn ↕</th>
+        </tr></thead>
+        <tbody></tbody>
+        <tfoot id="catFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
 </div>
 
 <script>
@@ -295,8 +337,8 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 
 // ── STATE ─────────────────────────────────────────────────────
 let allData = [], filteredData = [];
-let gmChart, revChart, skuChart;
-let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:-1}};
+let gmChart, revChart, skuChart, catChart;
+let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:-1}, cat:{key:'revenue',dir:1}};
 let activePlatforms = new Set(['T2C Mall','K2C Mall','TikTok','Sỉ','Toky Shopee','Toky TikTok','Elmich Shopee','Elmich TikTok','Top Value']);
 let activeBrands = new Set(['LocknLock','Elmich','Tactflow','Tefal','']);
 let configVisible = true;
@@ -328,6 +370,41 @@ async function loadXaTon() {
     xaTonSet = new Set((data||[]).map(r=>r.sku));
     console.log('SKU xa ton loaded:', xaTonSet.size);
   } catch(e) { console.warn('Khong load duoc sku_xa_ton:', e); }
+}
+
+// Category mapping (load tu Supabase bang sku_category, ghep theo SKU)
+let skuCategoryMap = {};
+let catLevel = 'large_category';
+const CAT_NONE = '(Chưa phân loại)';
+
+async function loadCategory() {
+  try {
+    const BATCH = 1000;
+    let offset = 0, rows = [];
+    while (true) {
+      const res = await fetch(`${sbUrl()}/rest/v1/sku_category?select=sku,large_category,medium_category,small_category&order=sku.asc&offset=${offset}&limit=${BATCH}`,
+        {headers:{'apikey':sbKey(),'Authorization':'Bearer '+sbKey()}});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const batch = await res.json();
+      rows = rows.concat(batch);
+      if (batch.length < BATCH) break;
+      offset += BATCH;
+    }
+    skuCategoryMap = {};
+    rows.forEach(r => { skuCategoryMap[r.sku] = r; });
+    console.log('SKU category loaded:', rows.length);
+  } catch(e) { console.warn('Khong load duoc sku_category:', e); }
+}
+
+function getCategory(sku) {
+  const c = skuCategoryMap[sku];
+  return (c && c[catLevel]) || CAT_NONE;
+}
+
+function setCatLevel(level) {
+  catLevel = level;
+  document.querySelectorAll('.cat-level-btn').forEach(b => b.classList.toggle('active', b.dataset.level === level));
+  renderCatChart(); renderCatTable();
 }
 
 function setXaTon(mode, el) {
@@ -400,7 +477,7 @@ async function fetchMonth(ym) {
   const BATCH = 1000;  // Supabase gioi han 1000 rows/request
   let offset = 0, rows = [], hasMore = true;
   while (hasMore) {
-    const url = `${sbUrl()}/rest/v1/orders?select=order_id,order_date,platform,sku,product_name,qty,revenue,cogs,gross_profit,gm_pct,cogs_with_gift,gross_profit_with_gift,gm_pct_with_gift,status,brand&order=order_date.asc,id.asc&order_date=gte.${dateFrom}&order_date=lt.${dateTo}&offset=${offset}&limit=${BATCH}`;
+    const url = `${sbUrl()}/rest/v1/orders?select=order_id,order_date,platform,sku,product_name,qty,revenue,cogs,gross_profit,gm_pct,cogs_with_gift,gross_profit_with_gift,gm_pct_with_gift,status,brand,platform_fee&order=order_date.asc,id.asc&order_date=gte.${dateFrom}&order_date=lt.${dateTo}&offset=${offset}&limit=${BATCH}`;
     const res = await fetch(url, {
       headers: { 'apikey': sbKey(), 'Authorization': `Bearer ${sbKey()}`,
         'Prefer': 'count=none' }
@@ -438,6 +515,7 @@ function parseRows(rows) {
       gm:         costRule==='with_gift' ? gm_wg      : gm_ng,
       status:     r.status       || '',
       brand:      r.brand        || '',
+      platform_fee: +r.platform_fee || 0,
     };
   }).filter(r => r.order_date);
 }
@@ -618,6 +696,7 @@ function applyFilters() {
 function renderAll() {
   renderMetrics(); renderGMChart(); renderRevChart();
   renderDayTable(); renderSKUChart(); renderSKUTable();
+  renderCatChart(); renderCatTable();
 }
 
 function chgBadge(chg, hasPrev) {
@@ -648,6 +727,13 @@ function renderMetrics() {
   const cogs=metricsData.reduce((s,r)=>s+r.cogs,0);
   const profit=rev-cogs, gm=rev>0?profit/rev:0, n=filteredData.length;
   const avg = n>0?rev/n:0;
+  const fee=metricsData.reduce((s,r)=>s+r.platform_fee,0);
+  const cp0=profit-fee, cp0pct=rev>0?cp0/rev:0;
+  document.getElementById('m-fee').textContent    = fmtVND(fee);
+  document.getElementById('m-cp0').textContent    = fmtVND(cp0);
+  document.getElementById('m-cp0').className      = 'val '+(cp0>=0?'green':'red');
+  document.getElementById('m-cp0pct').textContent = fmtPct(cp0pct);
+  document.getElementById('m-cp0pct').className   = 'val '+(cp0pct>=0?'green':'red');
 
   document.getElementById('m-rev').textContent    = fmtVND(rev);
   document.getElementById('m-cogs').textContent   = fmtVND(cogs);
@@ -668,6 +754,9 @@ function renderMetrics() {
   const pGm    = pRev>0?pProfit/pRev:0;
   const pN     = prevData.length;
   const pAvg   = pN>0?pRev/pN:0;
+  const pFee   = prevMD.reduce((s,r)=>s+r.platform_fee,0);
+  const pCp0   = pProfit-pFee;
+  const pCp0pct= pRev>0?pCp0/pRev:0;
   const pLabel = window._prevFromStr && window._prevToStr
     ? `vs ${window._prevFromStr.slice(5)} – ${window._prevToStr.slice(5)}`
     : 'vs tháng trước';
@@ -681,6 +770,9 @@ function renderMetrics() {
   setCmp('cmp-gm',     gm,     pGm,    true);
   setCmp('cmp-orders', n,      pN);
   setCmp('cmp-avg',    avg,    pAvg);
+  setCmp('cmp-fee',    fee,    pFee);
+  setCmp('cmp-cp0',    cp0,    pCp0);
+  setCmp('cmp-cp0pct', cp0pct, pCp0pct, true);
 }
 
 function groupByDay(data) {
@@ -934,7 +1026,87 @@ function renderSKUTable() {
 function sortTable(tbl,key) {
   if(sortState[tbl].key===key) sortState[tbl].dir*=-1;
   else{sortState[tbl].key=key;sortState[tbl].dir=-1;}
-  if(tbl==='day') renderDayTable(); else renderSKUTable();
+  if(tbl==='day') renderDayTable(); else if(tbl==='cat') renderCatTable(); else renderSKUTable();
+}
+
+// ── CATEGORY ──────────────────────────────────────────────────
+function groupByCategory(data) {
+  const map = {};
+  data.forEach(r => {
+    const k = getCategory(r.sku);
+    if (!map[k]) map[k] = {category:k, qty:0, revenue:0, cogs:0, fee:0, orderSet:new Set()};
+    const c = map[k];
+    c.qty += r.qty; c.revenue += r.revenue; c.cogs += r.cogs; c.fee += r.platform_fee;
+    c.orderSet.add(r.platform + '|' + r.order_id);
+  });
+  const tRev = Object.values(map).reduce((s,c)=>s+c.revenue,0);
+  return Object.values(map).map(c => {
+    const cp0 = c.revenue - c.cogs - c.fee;
+    return {category:c.category, qty:c.qty, revenue:c.revenue, cogs:c.cogs, fee:c.fee, cp0,
+      gm: c.revenue>0 ? (c.revenue-c.cogs)/c.revenue : 0,
+      cp0pct: c.revenue>0 ? cp0/c.revenue : 0,
+      share: tRev>0 ? c.revenue/tRev : 0,
+      orders: c.orderSet.size};
+  });
+}
+
+function renderCatChart() {
+  if (!document.getElementById('page-cat').classList.contains('active')) return;
+  const cats = groupByCategory(filteredData).sort((a,b)=>b.revenue-a.revenue).slice(0,20);
+  if (catChart) catChart.destroy();
+  catChart = new Chart(document.getElementById('catChart'), {
+    type:'bar',
+    data:{labels:cats.map(c=>c.category), datasets:[
+      {label:'Doanh thu', data:cats.map(c=>c.revenue), backgroundColor:'rgba(55,138,221,0.75)', borderWidth:0},
+      {label:'Giá vốn',   data:cats.map(c=>c.cogs),    backgroundColor:'rgba(150,150,140,0.45)', borderWidth:0},
+      {label:'Phí sàn',   data:cats.map(c=>c.fee),     backgroundColor:'rgba(186,117,23,0.6)', borderWidth:0},
+      {label:'CP0',       data:cats.map(c=>c.cp0),     backgroundColor:'rgba(29,158,117,0.8)', borderWidth:0},
+    ]},
+    options:{indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:true,position:'top',labels:{font:{size:11},boxWidth:10}},
+        tooltip:{callbacks:{
+          label:c=>` ${c.dataset.label}: ${fmtVND(c.raw)}`,
+          footer:items=>{const c=cats[items[0].dataIndex];return `CP0%: ${fmtPct(c.cp0pct)}`;}
+        }}},
+      scales:{x:{ticks:{callback:v=>{if(Math.abs(v)>=1e9)return(v/1e9).toFixed(1)+'B';if(Math.abs(v)>=1e6)return(v/1e6).toFixed(0)+'M';if(Math.abs(v)>=1e3)return(v/1e3).toFixed(0)+'K';return v;},font:{size:10}},grid:{color:'rgba(128,128,128,0.1)'}},
+              y:{ticks:{font:{size:11}},grid:{display:false}}}}
+  });
+  document.getElementById('catChartWrap').style.height = Math.max(300, cats.length*44+80)+'px';
+}
+
+function renderCatTable() {
+  if (!document.getElementById('page-cat').classList.contains('active')) return;
+  const cats = groupByCategory(filteredData);
+  const {key,dir} = sortState.cat;
+  cats.sort((a,b)=>{const av=a[key],bv=b[key];return dir*(typeof av==='string'?av.localeCompare(bv):bv-av);});
+  document.querySelector('#catTable tbody').innerHTML = cats.map(c => `<tr>
+    <td style="font-weight:500">${c.category}</td>
+    <td class="num">${fmtVND(c.qty)}</td>
+    <td class="num">${fmtVND(c.revenue)}</td>
+    <td class="num">${fmtPct(c.share)}</td>
+    <td class="num">${fmtVND(c.cogs)}</td>
+    <td class="num"><span class="badge ${gmClass(c.gm)}">${fmtPct(c.gm)}</span></td>
+    <td class="num">${fmtVND(c.fee)}</td>
+    <td class="num">${fmtVND(c.cp0)}</td>
+    <td class="num"><span class="badge ${gmClass(c.cp0pct)}">${fmtPct(c.cp0pct)}</span></td>
+    <td class="num">${c.orders.toLocaleString()}</td>
+  </tr>`).join('');
+  const t = cats.reduce((s,c)=>({qty:s.qty+c.qty,revenue:s.revenue+c.revenue,cogs:s.cogs+c.cogs,fee:s.fee+c.fee}),{qty:0,revenue:0,cogs:0,fee:0});
+  const tCp0 = t.revenue-t.cogs-t.fee;
+  const tGm  = t.revenue>0?(t.revenue-t.cogs)/t.revenue:0;
+  const tCp0pct = t.revenue>0?tCp0/t.revenue:0;
+  const tOrd = new Set(filteredData.map(r=>r.platform+'|'+r.order_id)).size;
+  document.getElementById('catFoot').innerHTML = `<tr class="summary-row">
+    <td><strong>Tổng cộng</strong></td>
+    <td class="num"><strong>${fmtVND(t.qty)}</strong></td>
+    <td class="num"><strong>${fmtVND(t.revenue)}</strong></td>
+    <td class="num"><strong>100.00%</strong></td>
+    <td class="num"><strong>${fmtVND(t.cogs)}</strong></td>
+    <td class="num"><span class="badge ${gmClass(tGm)}">${fmtPct(tGm)}</span></td>
+    <td class="num"><strong>${fmtVND(t.fee)}</strong></td>
+    <td class="num"><strong>${fmtVND(tCp0)}</strong></td>
+    <td class="num"><span class="badge ${gmClass(tCp0pct)}">${fmtPct(tCp0pct)}</span></td>
+    <td class="num"><strong>${tOrd.toLocaleString()}</strong></td></tr>`;
 }
 
 function exportTongHop() {
@@ -1040,9 +1212,11 @@ function exportCSV(type) {
 }
 
 function switchTab(t) {
-  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&t==='gm')||(i===1&&t==='sku')));
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&t==='gm')||(i===1&&t==='sku')||(i===2&&t==='cat')));
   document.getElementById('page-gm').classList.toggle('active',t==='gm');
   document.getElementById('page-sku').classList.toggle('active',t==='sku');
+  document.getElementById('page-cat').classList.toggle('active',t==='cat');
+  if(t==='cat'){ renderCatChart(); renderCatTable(); }
 }
 function setStatus(msg,type='') {
   const el=document.getElementById('lastRefresh');
@@ -1057,6 +1231,7 @@ document.querySelectorAll('.platform-chip').forEach(el=>el.classList.add('active
 document.querySelectorAll('.cost-toggle-btn').forEach(b=>b.classList.toggle('active', b.dataset.rule===costRule));
 if (sbUrl() && sbKey()) {
   loadXaTon();
+  loadCategory().then(()=>{ if(allData.length){ renderCatChart(); renderCatTable(); } });
   loadData();
 } else setStatus('Nhập Supabase URL và Key để bắt đầu');
 </script>
