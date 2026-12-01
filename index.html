@@ -70,8 +70,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .tabs{display:flex;gap:4px;background:var(--surface2);border-radius:var(--radius-sm);padding:4px;width:fit-content;margin-bottom:16px}
 .tab{padding:7px 18px;border-radius:5px;font-size:13px;cursor:pointer;border:none;background:transparent;color:var(--text2);font-family:inherit}
 .tab.active{background:var(--surface);color:var(--text);border:0.5px solid var(--border)}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.metric{background:var(--surface2);border-radius:var(--radius-sm);padding:14px 16px}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.metrics.metrics-2{margin-bottom:22px}
+@media (max-width:1100px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.metric{background:var(--surface2);border-radius:var(--radius-sm);padding:16px 20px;min-width:0}
 .metric .lbl{font-size:11px;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;font-weight:500}
 .metric .val{font-size:22px;font-weight:600;line-height:1.1}
 .val.green{color:var(--green)}.val.blue{color:var(--blue)}.val.red{color:var(--red)}
@@ -110,12 +113,13 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <h1>📊 Sales Dashboard — GM Tracker</h1>
   <div class="topbar-right">
     <span id="lastRefresh" class="status-bar"></span>
+    <button class="btn" onclick="toggleConfig()" title="Cài đặt Supabase">⚙️</button>
     <button class="btn btn-primary" id="refreshBtn" onclick="loadData()">↻ Refresh data</button>
   </div>
 </div>
 
 <!-- Config -->
-<div class="config-panel" id="configPanel">
+<div class="config-panel" id="configPanel" style="display:none">
   <h2>⚙️ Cài đặt Supabase</h2>
   <div class="config-row">
     <div class="config-field">
@@ -130,7 +134,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </div>
     <div class="config-field" style="flex:0">
       <label>&nbsp;</label>
-      <button class="btn" onclick="toggleConfig()">Thu gọn ▲</button>
+      <button class="btn" onclick="toggleConfig()">Ẩn ▲</button>
     </div>
   </div>
 </div>
@@ -197,11 +201,13 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="metric"><div class="lbl">Giá vốn</div><div class="val" id="m-cogs">—</div><div class="cmp" id="cmp-cogs"></div></div>
   <div class="metric"><div class="lbl">Lợi nhuận gộp</div><div class="val green" id="m-profit">—</div><div class="cmp" id="cmp-profit"></div></div>
   <div class="metric"><div class="lbl">Gross Margin</div><div class="val green" id="m-gm">—</div><div class="cmp" id="cmp-gm"></div></div>
+  <div class="metric"><div class="lbl">Số đơn</div><div class="val" id="m-orders">—</div><div class="cmp" id="cmp-orders"></div></div>
+  <div class="metric"><div class="lbl">DT/đơn TB</div><div class="val" id="m-avg">—</div><div class="cmp" id="cmp-avg"></div></div>
+</div>
+<div class="metrics metrics-2">
   <div class="metric"><div class="lbl">Phí sàn</div><div class="val" id="m-fee">—</div><div class="cmp" id="cmp-fee"></div></div>
   <div class="metric" title="CP0 = Doanh thu − Giá vốn − Phí sàn"><div class="lbl" style="white-space:nowrap">CP0 <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">= DT − GV − Phí sàn</span></div><div class="val green" id="m-cp0">—</div><div class="cmp" id="cmp-cp0"></div></div>
   <div class="metric" title="CP0% = CP0 / Doanh thu"><div class="lbl">CP0 %</div><div class="val green" id="m-cp0pct">—</div><div class="cmp" id="cmp-cp0pct"></div></div>
-  <div class="metric"><div class="lbl">Số đơn</div><div class="val" id="m-orders">—</div><div class="cmp" id="cmp-orders"></div></div>
-  <div class="metric"><div class="lbl">DT/đơn TB</div><div class="val" id="m-avg">—</div><div class="cmp" id="cmp-avg"></div></div>
 </div>
 
 <div class="tabs">
@@ -278,6 +284,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
           <th onclick="sortTable('sku','cogs')" style="text-align:right;width:100px">Giá vốn ↕</th>
           <th onclick="sortTable('sku','profit')" style="text-align:right;width:100px">Lợi nhuận ↕</th>
           <th onclick="sortTable('sku','gm')" style="text-align:right;width:68px">GM% ↕</th>
+          <th onclick="sortTable('sku','fee')" style="text-align:right;width:95px">Phí sàn ↕</th>
+          <th onclick="sortTable('sku','cp0pct')" style="text-align:right;width:72px" title="CP0% = (Doanh thu − Giá vốn − Phí sàn) / Doanh thu">CP0% ↕</th>
           <th onclick="sortTable('sku','prev_qty')" style="text-align:right;width:70px;border-left:1px solid var(--border2);color:var(--text3)" title="SL tháng trước cùng kỳ">SL T.tr ↕</th>
           <th onclick="sortTable('sku','prev_revenue')" style="text-align:right;width:100px;color:var(--text3)" title="Doanh thu tháng trước cùng kỳ">DT T.tr ↕</th>
           <th onclick="sortTable('sku','qty_chg')" style="text-align:right;width:68px;color:var(--text3)" title="% tăng/giảm số lượng so với tháng trước">Δ SL ↕</th>
@@ -341,7 +349,7 @@ let gmChart, revChart, skuChart, catChart;
 let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:-1}, cat:{key:'revenue',dir:1}};
 let activePlatforms = new Set(['T2C Mall','K2C Mall','TikTok','Sỉ','Toky Shopee','Toky TikTok','Elmich Shopee','Elmich TikTok','Top Value']);
 let activeBrands = new Set(['LocknLock','Elmich','Tactflow','Tefal','']);
-let configVisible = true;
+let configVisible = false;   // mac dinh an vung cai dat Supabase, bam ⚙️ tren topbar de mo
 
 // ── PLATFORM COLORS ───────────────────────────────────────────
 // Dung cho stacked bar chart - tuong ung mau chip filter
@@ -443,8 +451,7 @@ function loadConfig() {
 }
 function toggleConfig() {
   configVisible = !configVisible;
-  document.querySelector('#configPanel .config-row').style.display = configVisible ? 'flex' : 'none';
-  document.querySelector('#configPanel .btn').textContent = configVisible ? 'Thu gọn ▲' : 'Mở rộng ▼';
+  document.getElementById('configPanel').style.display = configVisible ? '' : 'none';
 }
 
 // ── LOAD DATA ─────────────────────────────────────────────────
@@ -924,19 +931,21 @@ function groupBySKU(data) {
         sku:r.sku, product:r.product,
         platform: multiPlatform ? '' : r.platform,
         platforms: new Set(),
-        qty:0, revenue:0, cogs:0, profit:0
+        qty:0, revenue:0, cogs:0, profit:0, fee:0
       };
     }
     map[k].platforms.add(r.platform);
     map[k].qty+=r.qty; map[k].revenue+=r.revenue;
     map[k].cogs+=r.cogs; map[k].profit+=r.revenue-r.cogs;
+    map[k].fee+=r.platform_fee;
   });
   return Object.values(map).map(s=>{
     // Hien ten san: neu nhieu san thi gop lai
     const platformLabel = multiPlatform
       ? (s.platforms.size === activePlatforms.size ? 'Tất cả' : [...s.platforms].join(' + '))
       : s.platform;
-    return {...s, platform: platformLabel, gm: s.revenue>0?s.profit/s.revenue:0};
+    return {...s, platform: platformLabel, gm: s.revenue>0?s.profit/s.revenue:0,
+            cp0pct: s.revenue>0?(s.profit-s.fee)/s.revenue:0};
   });
 }
 
@@ -995,6 +1004,8 @@ function renderSKUTable() {
     <td class="num">${fmtVND(s.qty)}</td><td class="num">${fmtVND(s.revenue)}</td>
     <td class="num">${fmtVND(s.cogs)}</td><td class="num">${fmtVND(s.profit)}</td>
     <td class="num"><span class="badge ${gmClass(s.gm)}">${fmtPct(s.gm)}</span></td>
+    <td class="num">${fmtVND(s.fee)}</td>
+    <td class="num"><span class="badge ${gmClass(s.cp0pct)}">${fmtPct(s.cp0pct)}</span></td>
     <td class="num" style="border-left:1px solid var(--border2);color:var(--text3)">${hasPrev?fmtVND(s.prev_qty):'—'}</td>
     <td class="num" style="color:var(--text3)">${hasPrev?fmtVND(s.prev_revenue):'—'}</td>
     <td class="num">${chgBadge(s.qty_chg, hasPrev)}</td>
@@ -1005,6 +1016,7 @@ function renderSKUTable() {
   const tRev=skus.reduce((s,r)=>s+r.revenue,0),tCogs=skus.reduce((s,r)=>s+r.cogs,0);
   const tProfit=skus.reduce((s,r)=>s+r.profit,0),tGM=tRev>0?tProfit/tRev:0;
   const tQty=skus.reduce((s,r)=>s+r.qty,0);
+  const tFee=skus.reduce((s,r)=>s+r.fee,0), tCp0pct=tRev>0?(tProfit-tFee)/tRev:0;
   const tPrevQty=skus.reduce((s,r)=>s+r.prev_qty,0);
   const tPrevRev=skus.reduce((s,r)=>s+r.prev_revenue,0);
   const tQtyChg = tPrevQty>0?(tQty-tPrevQty)/tPrevQty:0;
@@ -1016,6 +1028,8 @@ function renderSKUTable() {
     <td class="num"><strong>${fmtVND(tCogs)}</strong></td>
     <td class="num"><strong>${fmtVND(tProfit)}</strong></td>
     <td class="num"><span class="badge ${gmClass(tGM)}">${fmtPct(tGM)}</span></td>
+    <td class="num"><strong>${fmtVND(tFee)}</strong></td>
+    <td class="num"><span class="badge ${gmClass(tCp0pct)}">${fmtPct(tCp0pct)}</span></td>
     <td class="num" style="border-left:1px solid var(--border2);color:var(--text3)"><strong>${fmtVND(tPrevQty)}</strong></td>
     <td class="num" style="color:var(--text3)"><strong>${fmtVND(tPrevRev)}</strong></td>
     <td class="num">${chgBadge(tQtyChg, tPrevQty>0)}</td>
@@ -1116,9 +1130,10 @@ function exportTongHop() {
       sku:r.sku,product:r.product,brand:r.brand||'',
       t2c:0,k2c:0,tiktok:0,si:0,
       toky_shopee:0,toky_tiktok:0,elmich_shopee:0,elmich_tiktok:0,top_value:0,
-      revenue:0,cogs:0,profit:0
+      revenue:0,cogs:0,profit:0,fee:0
     };
     const s=bySkuFiltered[r.sku];
+    s.fee+=r.platform_fee;
     if(r.platform==='T2C Mall')      s.t2c+=r.qty;
     if(r.platform==='K2C Mall')      s.k2c+=r.qty;
     if(r.platform==='TikTok')        s.tiktok+=r.qty;
@@ -1138,11 +1153,12 @@ function exportTongHop() {
     return tb-ta;
   });
   const sheet1Data=[
-    ['SKU','Tên SP','Brand','SL LnL Shopee (T2C+K2C)','SL LnL TikTok','SL Sỉ','SL Toky Shopee','SL Toky TikTok','SL Elmich Shopee','SL Elmich TikTok','SL Top Value','Tổng SL','Doanh thu','Giá vốn','Lợi nhuận gộp','GM%'],
+    ['SKU','Tên SP','Brand','SL LnL Shopee (T2C+K2C)','SL LnL TikTok','SL Sỉ','SL Toky Shopee','SL Toky TikTok','SL Elmich Shopee','SL Elmich TikTok','SL Top Value','Tổng SL','Doanh thu','Giá vốn','Lợi nhuận gộp','GM%','Phí sàn','CP0%'],
     ...sorted.map(s=>{
       const totalSL=s.t2c+s.k2c+s.tiktok+s.si+s.toky_shopee+s.toky_tiktok+s.elmich_shopee+s.elmich_tiktok+(s.top_value||0);
       const gm=s.revenue>0?((s.revenue-s.cogs)/s.revenue):0;
-      return [s.sku,s.product,s.brand,s.t2c+s.k2c,s.tiktok,s.si,s.toky_shopee,s.toky_tiktok,s.elmich_shopee,s.elmich_tiktok,s.top_value,totalSL,s.revenue,s.cogs,s.profit,gm];
+      const cp0pct=s.revenue>0?((s.revenue-s.cogs-s.fee)/s.revenue):0;
+      return [s.sku,s.product,s.brand,s.t2c+s.k2c,s.tiktok,s.si,s.toky_shopee,s.toky_tiktok,s.elmich_shopee,s.elmich_tiktok,s.top_value,totalSL,s.revenue,s.cogs,s.profit,gm,s.fee,cp0pct];
     })
   ];
   const sheet2Data=[
