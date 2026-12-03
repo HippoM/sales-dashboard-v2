@@ -314,7 +314,10 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </div>
   </div>
   <div class="card">
-    <div class="card-title">Chi tiết theo Category</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div class="card-title" style="margin:0">Chi tiết theo Category</div>
+      <button class="btn" onclick="exportCategory()" title="Sheet 1: bảng Category đang xem. Sheet 2: mapping từng SKU với Large / Medium / Small">↓ Export</button>
+    </div>
     <div class="tbl-wrap">
       <table id="catTable">
         <thead><tr>
@@ -1121,6 +1124,45 @@ function renderCatTable() {
     <td class="num"><strong>${fmtVND(tCp0)}</strong></td>
     <td class="num"><span class="badge ${gmClass(tCp0pct)}">${fmtPct(tCp0pct)}</span></td>
     <td class="num"><strong>${tOrd.toLocaleString()}</strong></td></tr>`;
+}
+
+// Export Category: sheet 1 = bang Category dang xem, sheet 2 = mapping SKU -> Large/Medium/Small
+function exportCategory() {
+  const levelName = {large_category:'Large', medium_category:'Medium', small_category:'Small'}[catLevel];
+  // Sheet 1: giong bang tren dashboard (cung thu tu sort)
+  const cats = groupByCategory(filteredData);
+  const {key,dir} = sortState.cat;
+  cats.sort((a,b)=>{const av=a[key],bv=b[key];return dir*(typeof av==='string'?av.localeCompare(bv):bv-av);});
+  const t = cats.reduce((s,c)=>({qty:s.qty+c.qty,revenue:s.revenue+c.revenue,cogs:s.cogs+c.cogs,fee:s.fee+c.fee}),{qty:0,revenue:0,cogs:0,fee:0});
+  const tCp0 = t.revenue-t.cogs-t.fee;
+  const tOrd = new Set(filteredData.map(r=>r.platform+'|'+r.order_id)).size;
+  const sheet1 = [
+    [`Category (${levelName})`,'SL','Doanh thu','Tỷ trọng DT','Giá vốn','GM%','Phí sàn','CP0','CP0%','Số đơn'],
+    ...cats.map(c=>[c.category,c.qty,c.revenue,c.share,c.cogs,c.gm,c.fee,c.cp0,c.cp0pct,c.orders]),
+    ['Tổng cộng',t.qty,t.revenue,1,t.cogs,t.revenue>0?(t.revenue-t.cogs)/t.revenue:0,t.fee,tCp0,t.revenue>0?tCp0/t.revenue:0,tOrd]
+  ];
+  // Sheet 2: moi SKU co ban trong ky dang loc -> category 3 cap, SKU chua phan loai len dau
+  const bySku = {};
+  filteredData.forEach(r=>{
+    if(!bySku[r.sku]) bySku[r.sku]={sku:r.sku,product:r.product,brand:r.brand||'',platforms:new Set(),qty:0,revenue:0};
+    const s=bySku[r.sku]; s.platforms.add(r.platform); s.qty+=r.qty; s.revenue+=r.revenue;
+  });
+  const rows = Object.values(bySku).map(s=>{
+    const c = skuCategoryMap[s.sku] || {};
+    const L=c.large_category||'', M=c.medium_category||'', S=c.small_category||'';
+    const status = !skuCategoryMap[s.sku] ? 'Chưa có trong master data'
+                 : (!L||!M||!S) ? 'Thiếu ' + [!L&&'Large',!M&&'Medium',!S&&'Small'].filter(Boolean).join(', ')
+                 : 'Đã phân loại';
+    return {...s, L, M, S, status, ok: status==='Đã phân loại'};
+  }).sort((a,b)=> (a.ok-b.ok) || (b.revenue-a.revenue));
+  const sheet2 = [
+    ['SKU','Tên SP','Brand','Sàn','Large category','Medium category','Small category','Trạng thái','SL','Doanh thu'],
+    ...rows.map(s=>[s.sku,s.product,s.brand,[...s.platforms].join(' + '),s.L,s.M,s.S,s.status,s.qty,s.revenue])
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet1), `Category ${levelName}`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet2), 'Mapping SKU');
+  XLSX.writeFile(wb, `Category_${levelName}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 function exportTongHop() {
