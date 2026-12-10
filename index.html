@@ -244,6 +244,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
           <th onclick="sortTable('day','cogs')" style="text-align:right">Giá vốn ↕</th>
           <th onclick="sortTable('day','profit')" style="text-align:right">Lợi nhuận ↕</th>
           <th onclick="sortTable('day','gm')" style="text-align:right">GM% ↕</th>
+          <th onclick="sortTable('day','cp0')" style="text-align:right" title="CP0 = Doanh thu − Giá vốn − Phí sàn">CP0 ↕</th>
           <th onclick="sortTable('day','orders')" style="text-align:right">Đơn ↕</th>
         </tr></thead>
         <tbody></tbody>
@@ -793,11 +794,11 @@ function groupByDay(data) {
   const map={};
   data.forEach(r=>{
     const k=dateStr(r.order_date);
-    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs:0,profit:0,orderSet:new Set()};
+    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs:0,profit:0,fee:0,orderSet:new Set()};
     map[k].revenue+=r.revenue; map[k].cogs+=r.cogs;
-    map[k].profit+=r.revenue-r.cogs; map[k].orderSet.add(orderKey(r));
+    map[k].profit+=r.revenue-r.cogs; map[k].fee+=r.platform_fee; map[k].orderSet.add(orderKey(r));
   });
-  return Object.values(map).map(({orderSet,...d})=>({...d,orders:orderSet.size}))
+  return Object.values(map).map(({orderSet,...d})=>({...d,orders:orderSet.size,cp0:d.profit-d.fee}))
     .sort((a,b)=>a.date.localeCompare(b.date));
 }
 
@@ -914,17 +915,20 @@ function renderDayTable() {
     <td class="num">${fmtVND(d.revenue)}</td><td class="num">${fmtVND(d.cogs)}</td>
     <td class="num">${fmtVND(d.profit)}</td>
     <td class="num"><span class="badge ${gmClass(gm)}">${fmtPct(gm)}</span></td>
+    <td class="num">${fmtVND(d.cp0)}</td>
     <td class="num">${d.orders.toLocaleString()}</td></tr>`;
   }).join('');
   const tRev=days.reduce((s,d)=>s+d.revenue,0),tCogs=days.reduce((s,d)=>s+d.cogs,0);
   const tProfit=days.reduce((s,d)=>s+d.profit,0),tGM=tRev>0?tProfit/tRev:0;
   const tOrd=days.reduce((s,d)=>s+d.orders,0);
+  const tCp0=days.reduce((s,d)=>s+d.cp0,0);
   document.getElementById('dayFoot').innerHTML=`<tr class="summary-row">
     <td><strong>Tổng cộng</strong></td><td></td>
     <td class="num"><strong>${fmtVND(tRev)}</strong></td>
     <td class="num"><strong>${fmtVND(tCogs)}</strong></td>
     <td class="num"><strong>${fmtVND(tProfit)}</strong></td>
     <td class="num"><span class="badge ${gmClass(tGM)}">${fmtPct(tGM)}</span></td>
+    <td class="num"><strong>${fmtVND(tCp0)}</strong></td>
     <td class="num"><strong>${tOrd.toLocaleString()}</strong></td></tr>`;
 }
 
