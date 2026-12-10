@@ -597,7 +597,7 @@ async function loadData() {
     allData = parseRows(allRows);
     setDateRange();
     applyFilters();
-    setStatus(`✅ ${new Date().toLocaleTimeString('vi-VN')} — ${allData.length.toLocaleString()} đơn`, 'success');
+    setStatus(`✅ ${new Date().toLocaleTimeString('vi-VN')} — ${countOrders(allData).toLocaleString()} đơn`, 'success');
   } catch(e) {
     setStatus(`❌ ${e.message}`, 'error');
   } finally {
@@ -735,7 +735,7 @@ function renderMetrics() {
     : filteredData;
   const rev=metricsData.reduce((s,r)=>s+r.revenue,0);
   const cogs=metricsData.reduce((s,r)=>s+r.cogs,0);
-  const profit=rev-cogs, gm=rev>0?profit/rev:0, n=filteredData.length;
+  const profit=rev-cogs, gm=rev>0?profit/rev:0, n=countOrders(filteredData);
   const avg = n>0?rev/n:0;
   const fee=metricsData.reduce((s,r)=>s+r.platform_fee,0);
   const cp0=profit-fee, cp0pct=rev>0?cp0/rev:0;
@@ -762,7 +762,7 @@ function renderMetrics() {
   const pCogs  = prevMD.reduce((s,r)=>s+r.cogs,0);
   const pProfit= pRev-pCogs;
   const pGm    = pRev>0?pProfit/pRev:0;
-  const pN     = prevData.length;
+  const pN     = countOrders(prevData);
   const pAvg   = pN>0?pRev/pN:0;
   const pFee   = prevMD.reduce((s,r)=>s+r.platform_fee,0);
   const pCp0   = pProfit-pFee;
@@ -785,15 +785,20 @@ function renderMetrics() {
   setCmp('cmp-cp0pct', cp0pct, pCp0pct, true);
 }
 
+// So don = so ma don KHONG TRUNG (1 don nhieu SKU chi dem 1 lan), tach theo san
+function orderKey(r) { return r.platform + '|' + r.order_id; }
+function countOrders(data) { return new Set(data.map(orderKey)).size; }
+
 function groupByDay(data) {
   const map={};
   data.forEach(r=>{
     const k=dateStr(r.order_date);
-    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs:0,profit:0,orders:0};
+    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs:0,profit:0,orderSet:new Set()};
     map[k].revenue+=r.revenue; map[k].cogs+=r.cogs;
-    map[k].profit+=r.revenue-r.cogs; map[k].orders++;
+    map[k].profit+=r.revenue-r.cogs; map[k].orderSet.add(orderKey(r));
   });
-  return Object.values(map).sort((a,b)=>a.date.localeCompare(b.date));
+  return Object.values(map).map(({orderSet,...d})=>({...d,orders:orderSet.size}))
+    .sort((a,b)=>a.date.localeCompare(b.date));
 }
 
 // Giong groupByDay nhung tinh song song ca 2 rule (dung cho Export, khong phu thuoc toggle)
@@ -801,13 +806,14 @@ function groupByDayBoth(data) {
   const map={};
   data.forEach(r=>{
     const k=dateStr(r.order_date);
-    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs_ng:0,profit_ng:0,cogs_wg:0,profit_wg:0,orders:0};
+    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs_ng:0,profit_ng:0,cogs_wg:0,profit_wg:0,orderSet:new Set()};
     map[k].revenue+=r.revenue;
     map[k].cogs_ng+=r.cogs_ng; map[k].profit_ng+=r.revenue-r.cogs_ng;
     map[k].cogs_wg+=r.cogs_wg; map[k].profit_wg+=r.revenue-r.cogs_wg;
-    map[k].orders++;
+    map[k].orderSet.add(orderKey(r));
   });
-  return Object.values(map).sort((a,b)=>a.date.localeCompare(b.date));
+  return Object.values(map).map(({orderSet,...d})=>({...d,orders:orderSet.size}))
+    .sort((a,b)=>a.date.localeCompare(b.date));
 }
 
 function renderGMChart() {
