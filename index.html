@@ -410,28 +410,30 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   </div>
   <div class="card" id="fcCard">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <div class="card-title" style="margin:0">Forecast &amp; Kế hoạch tháng <span id="fcMonthLbl"></span></div>
+      <div class="card-title" style="margin:0">Forecast &amp; Kế hoạch tháng <span id="fcMonthLbl"></span> <span style="font-weight:400;color:var(--text3)">· theo từng shop · tiền tính bằng triệu đồng</span>
+        <div id="fcScopeNote" style="font-size:11px;font-weight:400;color:var(--text3);margin-top:2px"></div></div>
       <div style="display:flex;gap:10px;align-items:center">
         <span id="fcStatus" class="status-bar"></span>
         <button class="btn btn-primary" id="fcSaveBtn" onclick="saveForecast()">💾 Lưu KPI &amp; kịch bản</button>
       </div>
     </div>
-    <div class="fc-scope" id="fcScope"></div>
 
-    <div class="fc-sub">1 · KPI tháng (kế hoạch)</div>
-    <div class="fc-kpi">
-      <label>Doanh thu mục tiêu<input class="fc-in" data-kpi="rev" inputmode="numeric" placeholder="vd 3.000.000.000"></label>
-      <label>CP1% mục tiêu<input class="fc-in" data-kpi="cp1" type="number" step="0.1" placeholder="%"></label>
-      <label>Ads% kế hoạch<input class="fc-in" data-kpi="ads" type="number" step="0.1" placeholder="% DT"></label>
-      <label>AMS% kế hoạch<input class="fc-in" data-kpi="ams" type="number" step="0.1" placeholder="% DT"></label>
+    <div class="fc-sub" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">1 · KPI tháng (kế hoạch)
+      <button class="btn" style="font-size:12px;padding:4px 10px;text-transform:none;letter-spacing:0" onclick="fcTogglePaste()">📋 Dán từ bảng KPI Excel</button></div>
+    <div id="fcPasteBox" style="display:none;margin-bottom:12px">
+      <div class="hint" style="margin-bottom:6px">Trong file Excel, bôi đen <b>cả bảng</b> từ ô tên shop đến hết cột tháng cần nhập, <b>gồm cả dòng tiêu đề tháng</b> (Jan … Dec), Ctrl+C rồi dán vào ô dưới. Dash tự lấy đúng cột của tháng đang chọn.</div>
+      <textarea id="fcPasteTxt" style="width:100%;height:110px;background:var(--surface2);color:var(--text);border:0.5px solid var(--border2);border-radius:6px;padding:8px;font-size:12px;font-family:monospace"></textarea>
+      <div style="display:flex;gap:8px;margin-top:6px;align-items:center"><button class="btn btn-primary" style="font-size:12px" onclick="fcImportKpi()">Nhập vào KPI</button><span id="fcPasteMsg" class="hint"></span></div>
     </div>
+    <div class="tbl-wrap"><table class="fc-table" id="fcKpiTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
 
     <div class="fc-sub">2 · Kịch bản cho những ngày còn lại <span id="fcRemain" style="text-transform:none;font-weight:400;color:var(--text3)"></span></div>
-    <div class="tbl-wrap"><table class="fc-table" id="fcTable"><thead></thead><tbody></tbody></table></div>
-    <div class="hint" style="margin-top:6px">% Ads tính trên Ads <b>đã gồm VAT</b>. Phần đã qua luôn dùng số thực tế; kịch bản chỉ áp cho những ngày còn lại. Ô trống = dùng giá trị mặc định (chữ mờ).</div>
+    <div id="fcTabs" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"></div>
+    <div class="tbl-wrap"><table class="fc-table" id="fcTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <div class="hint" style="margin-top:6px">Ô trống = dùng giá trị mặc định (chữ mờ): kịch bản <b>dựa trên KPI</b> lấy theo KPI tháng, kịch bản <b>dựa trên tốc độ hiện tại</b> lấy theo thực tế (doanh thu TB 7 ngày gần nhất, ROAS/AMS%/CP0% từ đầu tháng). ROAS là ROAS theo sàn (chưa VAT); Ads trong kết quả đã gồm VAT. Phần đã qua luôn dùng số thực tế.</div>
 
-    <div class="fc-sub">3 · Kế hoạch vs Thực tế vs Dự báo</div>
-    <div class="tbl-wrap"><table class="fc-table" id="fcCompare"><thead></thead><tbody></tbody></table></div>
+    <div class="fc-sub">3 · Kế hoạch vs Thực tế vs Dự báo <span id="fcMainLbl" style="text-transform:none;font-weight:400;color:var(--text3)"></span></div>
+    <div class="tbl-wrap"><table class="fc-table" id="fcCompare"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
   </div>
 </div>
 </div>
@@ -734,259 +736,333 @@ async function saveAds() {
 
 window.addEventListener('beforeunload', e => { if (adsGridDirty() || fcDirty.size) { e.preventDefault(); e.returnValue=''; } });
 
-// ── FORECAST & KPI (luu bang forecast_plan: 1 dong / thang / pham vi loc) ──
-const ALL_PLATFORMS = ['T2C Mall','K2C Mall','TikTok','Sỉ','Toky Shopee','Toky TikTok','Elmich Shopee','Elmich TikTok','Top Value'];
-const ALL_BRANDS    = ['LocknLock','Elmich','Tactflow','Tefal',''];
-const platLabel = p => (ADS_PLATFORMS.find(a => a.p === p) || {label:p}).label;
-const fcDefault = () => ({kpi:{rev:null, cp1:null, ads:null, ams:null},
-  scenarios:[{name:'Tốt', mode:'pct', ads:20, ams:6, rev:null, cp0:null},
-             {name:'Trung bình', mode:'pct', ads:30, ams:8, rev:null, cp0:null}], main:0});
-let fcPlans = {}, fcDirty = new Set(), fcKeyShown = null;
+// ── FORECAST & KPI THEO TUNG SHOP (bang forecast_plan, scope = 'BY_SHOP') ──
+// Tien trong KPI / kich ban nhap theo TRIEU dong. ROAS = ROAS theo san (Ads chua VAT).
+const FC_SCOPE = 'BY_SHOP';
+const FC_SHOPS = [   // ten & thu tu giong chip Shop tren dash; xls = cac ten co the gap trong file KPI Excel
+  {p:'T2C Mall',      label:'Shopee T2C',    xls:['shopee t2c','t2c mall']},
+  {p:'K2C Mall',      label:'Shopee K2C',    xls:['shopee k2c','k2c mall']},
+  {p:'TikTok',        label:'TikTok Shop',   xls:['tiktok t2c','tiktok shop','tiktok']},
+  {p:'Sỉ',            label:'Sỉ',            xls:['sỉ ngoài','si ngoai','sỉ','si']},
+  {p:'Toky Shopee',   label:'Toky Shopee',   xls:['toky shopee','shopee tactflow','shopee toky']},
+  {p:'Toky TikTok',   label:'Toky TikTok',   xls:['toky tiktok','tiktok toky','tiktok tactflow']},
+  {p:'Elmich Shopee', label:'Elmich Shopee', xls:['elmich shopee','shopee elmich']},
+  {p:'Elmich TikTok', label:'Elmich TikTok', xls:['elmich tiktok','tiktok elmich']},
+  {p:'Top Value',     label:'Top Value',     xls:['top value']},
+];
+const TR = 1e6;
+const fcHasAds = p => ADS_PLATFORMS.some(a => a.p === p);
+const fcDefault = () => ({kpi:{}, scenarios:[
+    {name:'Theo KPI', base:'kpi', shops:{}},
+    {name:'Theo tốc độ hiện tại', base:'run', shops:{}}], main:0, active:0});
+let fcPlans = {}, fcDirty = new Set(), fcShownKey = null;
 
 async function loadForecastPlans() {
   try {
-    const res = await fetch(`${sbUrl()}/rest/v1/forecast_plan?select=month,scope,kpi,scenarios,main_scenario&limit=5000`,
+    const res = await fetch(`${sbUrl()}/rest/v1/forecast_plan?select=month,scope,kpi,scenarios,main_scenario&scope=eq.${FC_SCOPE}&limit=5000`,
       {headers:{'apikey':sbKey(),'Authorization':'Bearer '+sbKey()}});
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     (await res.json()).forEach(r => {
-      fcPlans[`${r.month}|${r.scope}`] = {kpi: {...fcDefault().kpi, ...(r.kpi||{})},
-        scenarios: (r.scenarios && r.scenarios.length) ? r.scenarios : fcDefault().scenarios, main: r.main_scenario || 0};
+      const d = fcDefault();
+      fcPlans[r.month] = {kpi: r.kpi || {}, scenarios: (r.scenarios && r.scenarios.length) ? r.scenarios : d.scenarios,
+                          main: r.main_scenario || 0, active: r.main_scenario || 0};
     });
   } catch(e) { console.warn('Khong load duoc forecast_plan:', e); }
 }
 
-// Pham vi = bo loc Shop/Brand dang chon -> moi pham vi co KPI & kich ban rieng
-function fcScope() {
-  const ps = [...activePlatforms].sort(), bs = [...activeBrands];
-  const pKey = ps.length === ALL_PLATFORMS.length ? 'ALL' : ps.join('+');
-  const bAll = ALL_BRANDS.every(b => activeBrands.has(b));
-  const bKey = bAll ? '' : '|brand:' + bs.map(b => b || 'Khác').sort().join('+');
-  const label = (pKey === 'ALL' ? 'Tất cả shop' : ps.map(platLabel).join(', '))
-              + (bAll ? '' : ' · Brand: ' + bs.map(b => b || 'Khác').join(', '));
-  return {key: pKey + bKey, label};
-}
 const fcMonth = () => document.getElementById('adsMonth').value || getCurrentYearMonth();
 const rowDs = r => r._ds || (r._ds = dateStr(r.order_date));
+function fcPlan() { const m = fcMonth(); if (!fcPlans[m]) fcPlans[m] = fcDefault(); return fcPlans[m]; }
+function fcTouch() {
+  fcDirty.add(fcMonth());
+  const st = document.getElementById('fcStatus'); st.textContent = 'Có thay đổi chưa lưu'; st.className = 'status-bar';
+}
 
-// So thuc te cua thang (cac ngay da qua) theo bo loc shop/brand
+// So thuc te cua thang theo tung shop (khong phu thuoc bo loc tren dash)
 function fcActual(month) {
   const [y, m] = month.split('-').map(Number), N = new Date(y, m, 0).getDate();
   const first = `${month}-01`, last = `${month}-${String(N).padStart(2,'0')}`, today = todayStr();
-  const inScope = r => activePlatforms.has(r.platform) && activeBrands.has(r.brand);
-  const A = {N, first, last, rev_a:0, cogs_a:0, fee_a:0, ams_a:0};
+  const R = today > last ? 0 : today < first ? N : N - (+today.slice(8) - 1);
+  const t = new Date(today + 'T00:00:00'), f7 = new Date(t); f7.setDate(f7.getDate() - 7); const f7s = dateStr(f7);
+  const S = {};
+  FC_SHOPS.forEach(s => S[s.p] = {rev:0, cogs:0, fee:0, ams:0, r7:0, adsRaw:0, adsVat:0, budget:0});
   allData.forEach(r => {
-    if (!inScope(r)) return; const d = rowDs(r);
-    if (d >= first && d <= last && d < today) { A.rev_a += r.revenue; A.cogs_a += r.cogs; A.fee_a += r.platform_fee; A.ams_a += r.ams; }
+    const x = S[r.platform]; if (!x) return; const d = rowDs(r);
+    if (d >= first && d <= last && d < today) { x.rev += r.revenue; x.cogs += r.cogs; x.fee += r.platform_fee; x.ams += r.ams; }
+    if (d >= f7s && d < today) x.r7 += r.revenue;
   });
-  A.cp0_a = A.rev_a - A.cogs_a - A.fee_a;
-  A.ads_a = adsTotal(first, last);   // chi tinh ngay da qua
-  A.R = today > last ? 0 : today < first ? N : N - (+today.slice(8) - 1);   // so ngay con lai (gom hom nay)
-  A.daysA = N - A.R;
-  // DT/ngay mac dinh = trung binh 7 ngay gan nhat truoc hom nay
-  const t = new Date(today + 'T00:00:00'), f7 = new Date(t); f7.setDate(f7.getDate() - 7);
-  const f7s = dateStr(f7); let r7 = 0;
-  allData.forEach(r => { if (inScope(r)) { const d = rowDs(r); if (d >= f7s && d < today) r7 += r.revenue; } });
-  A.revDayDef = r7 > 0 ? r7 / 7 : (A.daysA ? A.rev_a / A.daysA : 0);
-  A.cp0pDef = A.rev_a > 0 ? A.cp0_a / A.rev_a : 0;
-  // Ngan sach Ads da nhap cho hom nay & tuong lai (o xanh) + he so VAT binh quan
-  let bud = 0, raw = 0, vat = 0;
   for (const k in adsMap) {
-    const [d, p] = k.split('|'); if (!activePlatforms.has(p) || d < first || d > last) continue;
-    if (d >= today) bud += adsMap[k] * adsVat(p); else { raw += adsMap[k]; vat += adsMap[k] * adsVat(p); }
+    const [d, p] = k.split('|'), x = S[p]; if (!x || d < first || d > last) continue;
+    if (d < today) { x.adsRaw += adsMap[k]; x.adsVat += adsMap[k] * adsVat(p); } else x.budget += adsMap[k] * adsVat(p);
   }
-  A.budget = bud;
-  A.vat = raw > 0 ? vat / raw : ([...activePlatforms].every(p => p.includes('TikTok')) ? ADS_VAT.tiktok : ADS_VAT.shopee);
-  return A;
+  for (const p in S) {
+    const x = S[p];
+    x.cp0 = x.rev - x.cogs - x.fee;
+    x.revDay = x.r7 > 0 ? x.r7 / 7 : (N - R > 0 ? x.rev / (N - R) : 0);
+    x.cp0P = x.rev ? x.cp0 / x.rev * 100 : null;
+    x.amsP = x.rev ? x.ams / x.rev * 100 : null;
+    x.roas = x.adsRaw ? x.rev / x.adsRaw : null;
+    x.cp1 = x.cp0 - x.adsVat - x.ams; x.cp1P = x.rev ? x.cp1 / x.rev * 100 : null;
+  }
+  return {N, R, first, last, S};
 }
 
-function fcCalc(sc, A, kpi) {
-  const revDay = sc.rev != null ? sc.rev : A.revDayDef;
-  const cp0p   = sc.cp0 != null ? sc.cp0 / 100 : A.cp0pDef;
-  const Rr  = revDay * A.R;
-  const adsR = sc.mode === 'budget' ? A.budget : Rr * (sc.ads || 0) / 100;
-  const amsR = Rr * (sc.ams || 0) / 100;
-  const o = {revDay, Rr, adsR, amsR, rev: A.rev_a + Rr, cp0: A.cp0_a + Rr * cp0p, ads: A.ads_a + adsR, ams: A.ams_a + amsR};
-  o.cp1 = o.cp0 - o.ads - o.ams; o.cp1p = o.rev ? o.cp1 / o.rev : 0;
-  o.adsP = o.rev ? o.ads / o.rev : 0; o.amsP = o.rev ? o.ams / o.rev : 0; o.cp0P = o.rev ? o.cp0 / o.rev : 0;
-  o.adsRP = Rr ? adsR / Rr : 0;
-  if (kpi.cp1 != null && Rr > 0) {
-    // Ads con duoc tieu toi da (nhung ngay con lai) de CP1% ca thang = KPI
-    o.maxAdsR = o.cp0 - A.ads_a - o.ams - kpi.cp1 / 100 * o.rev;
-    o.maxAdsP = o.maxAdsR / Rr;
-    o.maxAdsDay = o.maxAdsR / A.R;
-    o.roasMin = o.maxAdsR > 0 ? Rr / o.maxAdsR : null;
+// KPI 1 shop: {nmv (trieu), cp0 %, roas, ams %} -> ads %, cp1 %, cp1 (VND)
+function fcKpiDerive(p, k) {
+  k = k || {};
+  const adsP = fcHasAds(p) && k.roas > 0 ? adsVat(p) / k.roas * 100 : 0;
+  const cp1P = k.cp0 != null ? k.cp0 - adsP - (k.ams || 0) : null;
+  return {adsP, cp1P, cp1: cp1P != null && k.nmv != null ? k.nmv * TR * cp1P / 100 : null};
+}
+
+// Du bao 1 shop theo 1 kich ban
+function fcShopCalc(p, sc, A) {
+  const x = A.S[p], k = fcPlan().kpi[p] || {}, kd = fcKpiDerive(p, k), inp = sc.shops[p] || {};
+  const useK = sc.base === 'kpi';
+  const pick = (f, kv, rv) => inp[f] != null ? inp[f] : (useK && kv != null ? kv : rv);
+  const nmvDef = useK && k.nmv != null ? k.nmv * TR : x.rev + x.revDay * A.R;
+  const nmv  = Math.max(x.rev, inp.nmv != null ? inp.nmv * TR : nmvDef);
+  const Rr   = A.R > 0 ? nmv - x.rev : 0;
+  const roas = fcHasAds(p) ? pick('roas', k.roas, x.roas) : null;
+  const amsP = pick('ams', k.ams, x.amsP) || 0;
+  const cp0P = pick('cp0', k.cp0, x.cp0P) || 0;
+  const adsR = roas > 0 ? Rr / roas * adsVat(p) : 0;
+  const o = {nmv, Rr, roas, amsP, cp0P, nmvDef,
+    cp0: x.cp0 + Rr * cp0P / 100, ads: x.adsVat + adsR, ams: x.ams + Rr * amsP / 100};
+  o.cp1 = o.cp0 - o.ads - o.ams; o.cp1P = o.nmv ? o.cp1 / o.nmv * 100 : null;
+  o.kpiCp1P = kd.cp1P;
+  if (kd.cp1P != null && Rr > 0 && fcHasAds(p)) {
+    const maxAdsR = o.cp0 - x.adsVat - o.ams - kd.cp1P / 100 * o.nmv;   // Ads (gom VAT) toi da cho nhung ngay con lai
+    o.roasMin = maxAdsR > 0 ? Rr * adsVat(p) / maxAdsR : Infinity;
   }
   return o;
 }
 
-const fcPct = v => (v == null || !isFinite(v)) ? '—' : fmtPct(v);
-const fcMoney = v => (v == null || !isFinite(v)) ? '—' : fmtVND(v);
-const fcNum = (v, money) => v == null ? '' : money ? fmtInput(Math.round(v)) : String(v);
+const fTr  = v => (v == null || !isFinite(v)) ? '—' : new Intl.NumberFormat('vi-VN',{maximumFractionDigits: Math.abs(v/TR) < 100 ? 1 : 0}).format(v / TR);
+const fP   = v => (v == null || !isFinite(v)) ? '—' : v.toFixed(2) + '%';
+const fR   = v => (v == null) ? '—' : !isFinite(v) ? '<span class="fc-bad">không đạt</span>' : v.toFixed(1);
+const fIn  = v => v == null ? '' : String(v);
+const fcIn = (attrs, val, ph, w) => `<input class="fc-in" style="width:${w||80}px" type="number" step="any" ${attrs} value="${fIn(val)}" placeholder="${ph}">`;
+const fcVs = (v, t) => (v == null || t == null) ? '—'
+  : (v - t >= 0 ? `<span class="fc-ok">+${(v - t).toFixed(2)} pp</span>` : `<span class="fc-bad">${(v - t).toFixed(2)} pp</span>`);
 
-function fcPlan() {
-  const key = `${fcMonth()}|${fcScope().key}`;
-  if (!fcPlans[key]) fcPlans[key] = fcDefault();
-  return {key, plan: fcPlans[key]};
-}
-function fcTouch(key) {
-  fcDirty.add(key);
-  const st = document.getElementById('fcStatus'); st.textContent = 'Có thay đổi chưa lưu'; st.className = 'status-bar';
-}
-
+// Shop hien trong Forecast = shop dang chon o bo loc Shop phia tren (Tong cung chi cong cac shop nay)
+const fcVisible = () => FC_SHOPS.filter(x => activePlatforms.has(x.p));
 function renderForecast() {
-  if (!document.getElementById('fcTable')) return;
-  const {key, plan} = fcPlan();
-  const month = fcMonth(), A = fcActual(month), sc = fcScope();
+  if (!document.getElementById('fcKpiTable') || !allData.length) return;
+  const month = fcMonth(), A = fcActual(month), plan = fcPlan();
   document.getElementById('fcMonthLbl').textContent = `${month.slice(5)}/${month.slice(0,4)}`;
-  document.getElementById('fcScope').innerHTML = `Phạm vi: <b>${sc.label}</b> <span style="color:var(--text3)">· đổi phạm vi bằng bộ lọc Shop / Brand phía trên, mỗi phạm vi có KPI &amp; kịch bản riêng</span>`;
+  const vis = fcVisible();
+  document.getElementById('fcScopeNote').innerHTML = vis.length === FC_SHOPS.length
+    ? 'Đang xem: tất cả shop · lọc Shop ở bộ lọc phía trên để chỉ xem một vài shop'
+    : `Đang xem: <b style="color:var(--amber)">${vis.map(x => x.label).join(', ')}</b> (theo bộ lọc Shop) · dòng Tổng chỉ cộng các shop này`;
   document.getElementById('fcRemain').textContent = A.R > 0
-    ? `(còn ${A.R}/${A.N} ngày, tính từ hôm nay)` : '(tháng đã kết thúc: không còn ngày để dự báo)';
-  if (key !== fcKeyShown) {
-    document.querySelectorAll('#fcCard [data-kpi]').forEach(i => {
-      const k = i.dataset.kpi; i.value = fcNum(plan.kpi[k], k === 'rev');
-      i.oninput = () => {
-        const p = fcPlan(); const v = i.value.trim();
-        p.plan.kpi[k] = v === '' ? null : (k === 'rev' ? parseMoney(v) : +v);
-        fcTouch(p.key); fcRecalc();
-      };
-      if (k === 'rev') i.onblur = () => { i.value = fcNum(fcPlan().plan.kpi.rev, true); };
-    });
-    fcBuildTable(plan, A);
-    fcKeyShown = key;
-    const st = document.getElementById('fcStatus');
-    st.textContent = fcDirty.has(key) ? 'Có thay đổi chưa lưu' : ''; st.className = 'status-bar';
-  }
+    ? `(còn ${A.R}/${A.N} ngày, tính cả hôm nay)` : '(tháng đã kết thúc: không còn ngày để dự báo)';
+  const key = month + '|' + plan.active + '|' + plan.scenarios.length + '|' + fcVisible().map(x => x.p).join(',');
+  if (key !== fcShownKey) { fcBuildKpi(plan); fcBuildTabs(plan); fcBuildScenario(plan, A); fcShownKey = key; }
+  const st = document.getElementById('fcStatus');
+  if (!fcDirty.has(month) && st.textContent === 'Có thay đổi chưa lưu') st.textContent = '';
   fcRecalc();
 }
 
-function fcBuildTable(plan, A) {
-  const scs = plan.scenarios;
-  const th = (sc, i) => `<th style="min-width:150px">
-      <div style="display:flex;align-items:center;gap:4px;justify-content:flex-end">
-        <input class="fc-in name" value="${sc.name.replace(/"/g,'&quot;')}" oninput="fcSet(${i},'name',this.value)">
-        ${scs.length > 1 ? `<button class="fc-x" title="Xoá kịch bản" onclick="fcRemove(${i})">✕</button>` : ''}</div>
-      <label style="font-size:10px;font-weight:400;text-transform:none;cursor:pointer"><input type="radio" name="fcMain" ${plan.main===i?'checked':''} onchange="fcSetMain(${i})"> kịch bản chính</label></th>`;
-  document.querySelector('#fcTable thead').innerHTML = `<tr><th></th><th id="fcActHead">Thực tế</th>${scs.map(th).join('')}
-    <th><button class="btn" style="font-size:12px;padding:5px 10px" onclick="fcAdd()">+ Thêm kịch bản</button></th></tr>`;
-  const inp = (i, f, money, ph) => `<input class="fc-in" ${money?'inputmode="numeric"':'type="number" step="0.1"'} data-sc="${i}" data-f="${f}"
-      value="${fcNum(scs[i][f], money)}" placeholder="${ph||''}" oninput="fcSet(${i},'${f}',this.value,${!!money})" ${money?`onblur="this.value=fcNum(fcPlan().plan.scenarios[${i}].${f},true)"`:''}>`;
-  const row = (lbl, cls, actId, cell) => `<tr class="${cls}"><td class="lbl">${lbl}</td><td class="num" id="${actId}"></td>${scs.map((s,i)=>`<td class="num">${cell(i)}</td>`).join('')}<td></td></tr>`;
-  const out = (lbl, id, cls='') => row(lbl, cls, `fc-a-${id}`, i => `<span id="fc-${id}-${i}"></span>`);
-  document.querySelector('#fcTable tbody').innerHTML =
-    row('Cách tính Ads', 'inp', 'fc-a-mode', i => `<select onchange="fcSet(${i},'mode',this.value)">
-        <option value="pct" ${scs[i].mode!=='budget'?'selected':''}>% doanh thu</option>
-        <option value="budget" ${scs[i].mode==='budget'?'selected':''}>Ngân sách đã nhập</option></select>`) +
-    row('% Ads / Doanh thu', 'inp', 'fc-a-adsin', i => scs[i].mode === 'budget'
-        ? '<span style="color:var(--text3);font-size:11px">theo ngân sách đã nhập</span>' : inp(i,'ads',false,'%')) +
-    row('% AMS / Doanh thu', 'inp', 'fc-a-amsin', i => inp(i,'ams',false,'%')) +
-    row('Doanh thu / ngày còn lại', 'inp', 'fc-a-revin', i => inp(i,'rev',true, fmtInput(Math.round(A.revDayDef)))) +
-    row('CP0% những ngày còn lại', 'inp', 'fc-a-cp0in', i => inp(i,'cp0',false, (A.cp0pDef*100).toFixed(1))) +
-    `<tr class="sep"><td colspan="${scs.length+3}">Kết quả dự báo cả tháng</td></tr>` +
-    out('Doanh thu', 'rev') + out('CP0', 'cp0') + out('Ads (gồm VAT)', 'ads') + out('AMS', 'ams') +
-    out('CP1', 'cp1', 'key') + out('CP1%', 'cp1p', 'key') + out('So với KPI CP1%', 'kpi') +
-    `<tr class="sep"><td colspan="${scs.length+3}" id="fcSolveHead">Để đạt KPI CP1%</td></tr>` +
-    out('Ads tối đa / DT những ngày còn lại', 'maxp') + out('Ads tối đa / ngày (gồm VAT · chưa VAT)', 'maxday') +
-    out('ROAS tối thiểu (gồm VAT · theo sàn)', 'roas');
+// ---- 1. KPI ----
+function fcBuildKpi(plan) {
+  const t = document.getElementById('fcKpiTable');
+  t.querySelector('thead').innerHTML = `<tr><th>Shop</th><th>NMV mục tiêu</th><th>%CP0</th><th>ROAS</th><th>%AMS</th>
+    <th style="color:var(--text3)">Ads % DT<br><span style="font-weight:400;font-size:10px">gồm VAT</span></th>
+    <th style="color:var(--text3)">%CP1</th><th style="color:var(--text3)">CP1</th></tr>`;
+  t.querySelector('tbody').innerHTML = fcVisible().map(s => {
+    const k = plan.kpi[s.p] || {};
+    const cell = (f, ph, w) => `<td class="num">${fcIn(`data-kp="${s.p}" data-kf="${f}" oninput="fcSetKpi(this)"`, k[f], ph, w)}</td>`;
+    return `<tr class="inp"><td class="lbl">${s.label}</td>${cell('nmv','triệu',100)}${cell('cp0','%')}
+      ${fcHasAds(s.p) ? cell('roas','') : '<td class="num" style="color:var(--text3)">không Ads</td>'}${cell('ams','%')}
+      <td class="num" id="fck-ads-${s.p}"></td><td class="num" id="fck-cp1p-${s.p}"></td><td class="num" id="fck-cp1-${s.p}"></td></tr>`;
+  }).join('');
+}
+function fcSetKpi(el) {
+  const plan = fcPlan(), p = el.dataset.kp, f = el.dataset.kf;
+  plan.kpi[p] = plan.kpi[p] || {};
+  plan.kpi[p][f] = el.value.trim() === '' ? null : +el.value;
+  fcTouch(); fcRecalc();
 }
 
-function fcRecalc() {
-  if (!allData.length) return;
-  const {plan} = fcPlan(), month = fcMonth(), A = fcActual(month), kpi = plan.kpi;
-  const today = todayStr(), yd = new Date(today + 'T00:00:00'); yd.setDate(yd.getDate() - 1);
-  const ydLbl = A.R === 0 ? 'cả tháng' : A.R === A.N ? '(chưa có)' : `đến ${dateStr(yd).slice(8)}/${dateStr(yd).slice(5,7)}`;
-  const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
-  set('fcActHead', `Thực tế<br><span style="font-weight:400;font-size:10px">${ydLbl}</span>`);
-  const pv = (v, p) => `${fcMoney(v)} <span style="color:var(--text3);font-size:11px">· ${fcPct(p)}</span>`;
-  // Cot thuc te
-  set('fc-a-mode', ''); set('fc-a-adsin', fcPct(A.rev_a ? A.ads_a / A.rev_a : null)); set('fc-a-amsin', fcPct(A.rev_a ? A.ams_a / A.rev_a : null));
-  set('fc-a-revin', A.daysA ? fmtVND(A.rev_a / A.daysA) + ' <span style="color:var(--text3);font-size:11px">TB/ngày</span>' : '—');
-  set('fc-a-cp0in', fcPct(A.rev_a ? A.cp0_a / A.rev_a : null));
-  const cp1a = A.cp0_a - A.ads_a - A.ams_a, cp1pa = A.rev_a ? cp1a / A.rev_a : null;
-  set('fc-a-rev', fcMoney(A.rev_a)); set('fc-a-cp0', pv(A.cp0_a, A.rev_a ? A.cp0_a/A.rev_a : null));
-  set('fc-a-ads', pv(A.ads_a, A.rev_a ? A.ads_a/A.rev_a : null)); set('fc-a-ams', pv(A.ams_a, A.rev_a ? A.ams_a/A.rev_a : null));
-  set('fc-a-cp1', fcMoney(cp1a)); set('fc-a-cp1p', fcPct(cp1pa));
-  set('fc-a-kpi', kpi.cp1 != null && cp1pa != null ? fcKpi(cp1pa, kpi.cp1) : '—');
-  ['maxp','maxday','roas'].forEach(k => set(`fc-a-${k}`, ''));
-  set('fcSolveHead', kpi.cp1 != null ? `Để đạt KPI CP1% ${kpi.cp1}% (tính ngược Ads còn được tiêu)` : 'Để đạt KPI CP1% — nhập CP1% mục tiêu ở mục 1');
-  // Cac kich ban
-  const res = plan.scenarios.map((sc, i) => {
-    const o = fcCalc(sc, A, kpi);
-    set(`fc-rev-${i}`, fcMoney(o.rev)); set(`fc-cp0-${i}`, pv(o.cp0, o.cp0P));
-    set(`fc-ads-${i}`, pv(o.ads, o.adsP)); set(`fc-ams-${i}`, pv(o.ams, o.amsP));
-    set(`fc-cp1-${i}`, fcMoney(o.cp1));
-    set(`fc-cp1p-${i}`, `<span style="color:${o.cp1p>=0?'var(--green)':'var(--red)'}">${fcPct(o.cp1p)}</span>`);
-    set(`fc-kpi-${i}`, kpi.cp1 != null ? fcKpi(o.cp1p, kpi.cp1) : '—');
-    if (o.maxAdsP != null) {
-      const bad = o.maxAdsR <= 0;
-      set(`fc-maxp-${i}`, bad ? '<span class="fc-bad">Không đạt dù Ads = 0</span>'
-        : `${fcPct(o.maxAdsP)} <span style="color:var(--text3);font-size:11px">(đang đặt ${sc.mode==='budget'?fcPct(o.adsRP):fcPct((sc.ads||0)/100)})</span>`);
-      set(`fc-maxday-${i}`, bad ? '—' : `${fmtVND(o.maxAdsDay)} · ${fmtVND(o.maxAdsDay / A.vat)}`);
-      set(`fc-roas-${i}`, o.roasMin ? `${o.roasMin.toFixed(2)} · ${(o.roasMin * A.vat).toFixed(2)}` : '—');
-    } else ['maxp','maxday','roas'].forEach(k => set(`fc-${k}-${i}`, '—'));
-    return o;
-  });
-  fcRenderCompare(plan, A, res, cp1a, cp1pa);
+// ---- 2. Kich ban ----
+function fcBuildTabs(plan) {
+  document.getElementById('fcTabs').innerHTML = plan.scenarios.map((sc, i) =>
+    `<button class="quick-btn ${plan.active===i?'active':''}" onclick="fcSelect(${i})">${plan.main===i?'★ ':''}${sc.name}</button>`).join('') +
+    `<button class="quick-btn" onclick="fcAdd()">+ Thêm kịch bản</button>
+     <span style="flex:1"></span>
+     <input class="fc-in name" style="width:170px" value="${plan.scenarios[plan.active].name.replace(/"/g,'&quot;')}" onchange="fcRename(this.value)" title="Đổi tên kịch bản">
+     <select class="fc-in" style="width:auto;text-align:left" onchange="fcSetBase(this.value)" title="Ô trống lấy mặc định theo">
+       <option value="kpi" ${plan.scenarios[plan.active].base==='kpi'?'selected':''}>Mặc định theo KPI</option>
+       <option value="run" ${plan.scenarios[plan.active].base!=='kpi'?'selected':''}>Mặc định theo tốc độ hiện tại</option></select>
+     <button class="btn" style="font-size:12px;padding:5px 10px" onclick="fcSetMain()" ${plan.main===plan.active?'disabled':''}>★ Đặt làm kịch bản chính</button>
+     ${plan.scenarios.length > 1 ? `<button class="btn" style="font-size:12px;padding:5px 10px" onclick="fcRemove()">✕ Xoá</button>` : ''}`;
 }
-
-function fcKpi(v, target) {
-  const d = (v - target / 100) * 100;
-  return d >= 0 ? `<span class="fc-ok">✅ Đạt (+${d.toFixed(2)} pp)</span>` : `<span class="fc-bad">❌ Thiếu ${Math.abs(d).toFixed(2)} pp</span>`;
+function fcBuildScenario(plan, A) {
+  const sc = plan.scenarios[plan.active], t = document.getElementById('fcTable');
+  t.querySelector('thead').innerHTML = `<tr><th rowspan="2">Shop</th>
+      <th colspan="3" style="text-align:center;border-bottom:none">Thực tế đến hôm qua</th>
+      <th colspan="4" style="text-align:center;border-bottom:none;color:var(--blue)">Nhập cho cả tháng / ngày còn lại</th>
+      <th colspan="6" style="text-align:center;border-bottom:none">Dự báo cả tháng</th></tr>
+    <tr><th>NMV</th><th>ROAS</th><th>%CP1</th>
+      <th style="color:var(--blue)">NMV cả tháng</th><th style="color:var(--blue)">ROAS</th><th style="color:var(--blue)">%AMS</th><th style="color:var(--blue)">%CP0</th>
+      <th>Ads</th><th>AMS</th><th>CP1</th><th>%CP1</th><th>vs KPI</th><th title="ROAS theo sàn tối thiểu cho những ngày còn lại để đạt %CP1 KPI">ROAS tối thiểu</th></tr>`;
+  t.querySelector('tbody').innerHTML = fcVisible().map(s => {
+    const v = (sc.shops[s.p] || {});
+    const inp = (f, w) => `<td class="num">${fcIn(`data-sp="${s.p}" data-sf="${f}" oninput="fcSetSc(this)"`, v[f], '', w)}</td>`;
+    const ids = ['a-nmv','a-roas','a-cp1p'].map(c => `<td class="num" id="fcs-${c}-${s.p}"></td>`).join('');
+    const outs = ['ads','ams','cp1','cp1p','vs','rmin'].map(c => `<td class="num" id="fcs-${c}-${s.p}"></td>`).join('');
+    return `<tr><td class="lbl">${s.label}</td>${ids}${inp('nmv',100)}${fcHasAds(s.p) ? inp('roas',70) : '<td class="num" style="color:var(--text3)">—</td>'}${inp('ams',72)}${inp('cp0',72)}${outs}</tr>`;
+  }).join('');
 }
-
-// Bang 3: Ke hoach vs Thuc te vs Du bao (kich ban chinh)
-function fcRenderCompare(plan, A, res, cp1a, cp1pa) {
-  const k = plan.kpi, mi = Math.min(plan.main || 0, res.length - 1), o = res[mi], scName = plan.scenarios[mi].name;
-  const ra = A.rev_a;
-  document.querySelector('#fcCompare thead').innerHTML =
-    `<tr><th>Chỉ tiêu</th><th>Kế hoạch (KPI)</th><th>Thực tế ${A.R===0?'cả tháng':'đến hôm qua'}</th><th>Dự báo cuối tháng<br><span style="font-weight:400;font-size:10px">kịch bản "${scName}"</span></th><th>Dự báo − Kế hoạch</th></tr>`;
-  const diffMoney = (f, p) => (p == null) ? '—' : `<span class="${f>=p?'fc-ok':'fc-bad'}">${f>=p?'+':''}${fmtVND(f-p)} (${f>=p?'+':''}${((f/p-1)*100).toFixed(1)}%)</span>`;
-  const diffPp = (f, p, lowerBetter) => {
-    if (p == null) return '—'; const d = (f - p/100) * 100, good = lowerBetter ? d <= 0 : d >= 0;
-    return `<span class="${good?'fc-ok':'fc-bad'}">${d>=0?'+':''}${d.toFixed(2)} pp</span>`;
-  };
-  const pl = v => v == null ? '<span style="color:var(--text3)">chưa đặt</span>' : v + '%';
-  const rows = [
-    ['Doanh thu', k.rev != null ? fmtVND(k.rev) : pl(null), fcMoney(ra), fcMoney(o.rev), diffMoney(o.rev, k.rev)],
-    ['Ads % doanh thu', pl(k.ads), fcPct(ra ? A.ads_a/ra : null), fcPct(o.adsP), diffPp(o.adsP, k.ads, true)],
-    ['AMS % doanh thu', pl(k.ams), fcPct(ra ? A.ams_a/ra : null), fcPct(o.amsP), diffPp(o.amsP, k.ams, true)],
-    ['CP0%', '—', fcPct(ra ? A.cp0_a/ra : null), fcPct(o.cp0P), '—'],
-    ['CP1%', pl(k.cp1), fcPct(cp1pa), fcPct(o.cp1p), diffPp(o.cp1p, k.cp1, false)],
-    ['CP1 (tiền)', k.cp1 != null && k.rev != null ? fmtVND(k.rev * k.cp1 / 100) : '—', fcMoney(cp1a), fcMoney(o.cp1),
-      k.cp1 != null && k.rev != null ? diffMoney(o.cp1, k.rev * k.cp1 / 100) : '—'],
-  ];
-  document.querySelector('#fcCompare tbody').innerHTML = rows.map((r, i) =>
-    `<tr class="${i===4?'key':''}"><td class="lbl">${r[0]}</td>${r.slice(1).map(c=>`<td class="num">${c}</td>`).join('')}</tr>`).join('');
+function fcSetSc(el) {
+  const plan = fcPlan(), sc = plan.scenarios[plan.active], p = el.dataset.sp, f = el.dataset.sf;
+  sc.shops[p] = sc.shops[p] || {};
+  sc.shops[p][f] = el.value.trim() === '' ? null : +el.value;
+  fcTouch(); fcRecalc();
 }
-
-function fcSet(i, f, v, money) {
-  const p = fcPlan(), sc = p.plan.scenarios[i];
-  if (f === 'name' || f === 'mode') sc[f] = v;
-  else sc[f] = String(v).trim() === '' ? null : (money ? parseMoney(v) : +v);
-  fcTouch(p.key);
-  if (f === 'mode') fcBuildTable(p.plan, fcActual(fcMonth()));
-  fcRecalc();
-}
-function fcSetMain(i) { const p = fcPlan(); p.plan.main = i; fcTouch(p.key); fcRecalc(); }
+function fcSelect(i) { fcPlan().active = i; renderForecast(); }
 function fcAdd() {
-  const p = fcPlan(), s = p.plan.scenarios, last = s[s.length - 1];
-  s.push({...last, name: `Kịch bản ${s.length + 1}`}); fcTouch(p.key);
-  fcBuildTable(p.plan, fcActual(fcMonth())); fcRecalc();
+  const plan = fcPlan(), cur = plan.scenarios[plan.active];
+  plan.scenarios.push({name:`Kịch bản ${plan.scenarios.length + 1}`, base: cur.base, shops: JSON.parse(JSON.stringify(cur.shops))});
+  plan.active = plan.scenarios.length - 1; fcTouch(); renderForecast();
 }
-function fcRemove(i) {
-  const p = fcPlan(); p.plan.scenarios.splice(i, 1);
-  if (p.plan.main >= p.plan.scenarios.length) p.plan.main = 0;
-  fcTouch(p.key); fcBuildTable(p.plan, fcActual(fcMonth())); fcRecalc();
+function fcRemove() {
+  const plan = fcPlan(); if (plan.scenarios.length < 2) return;
+  if (!confirm(`Xoá kịch bản "${plan.scenarios[plan.active].name}"?`)) return;
+  plan.scenarios.splice(plan.active, 1);
+  if (plan.main >= plan.scenarios.length || plan.main === plan.active) plan.main = 0;
+  plan.active = 0; fcTouch(); fcShownKey = null; renderForecast();
+}
+function fcRename(v) { const plan = fcPlan(); plan.scenarios[plan.active].name = v.trim() || 'Kịch bản'; fcTouch(); fcShownKey = null; renderForecast(); }
+function fcSetBase(v) { const plan = fcPlan(); plan.scenarios[plan.active].base = v; fcTouch(); fcShownKey = null; renderForecast(); }
+function fcSetMain() { const plan = fcPlan(); plan.main = plan.active; fcTouch(); fcShownKey = null; renderForecast(); }
+
+// ---- Tinh lai toan bo so (khong dung vao o nhap) ----
+function fcRecalc() {
+  const month = fcMonth(), A = fcActual(month), plan = fcPlan();
+  const set = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
+  // 1. KPI
+  const KT = {nmv:0, cp0:0, ads:0, ams:0, cp1:0, adsRaw:0, nmvAds:0};
+  fcVisible().forEach(s => {
+    const k = plan.kpi[s.p] || {}, d = fcKpiDerive(s.p, k);
+    set(`fck-ads-${s.p}`, fcHasAds(s.p) && k.roas > 0 ? fP(d.adsP) : '—');
+    set(`fck-cp1p-${s.p}`, fP(d.cp1P)); set(`fck-cp1-${s.p}`, fTr(d.cp1));
+    if (k.nmv != null) {
+      const n = k.nmv * TR; KT.nmv += n;
+      if (k.cp0 != null) KT.cp0 += n * k.cp0 / 100;
+      KT.ads += n * d.adsP / 100; KT.ams += n * (k.ams || 0) / 100;
+      if (fcHasAds(s.p) && k.roas > 0) { KT.adsRaw += n / k.roas; KT.nmvAds += n; }
+      if (d.cp1 != null) KT.cp1 += d.cp1;
+    }
+  });
+  const pc = (a, b) => b ? a / b * 100 : null;
+  document.querySelector('#fcKpiTable tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td><td class="num">${fTr(KT.nmv)}</td>
+    <td class="num">${fP(pc(KT.cp0, KT.nmv))}</td><td class="num">${KT.adsRaw ? (KT.nmvAds / KT.adsRaw).toFixed(1) : '—'}</td>
+    <td class="num">${fP(pc(KT.ams, KT.nmv))}</td><td class="num">${fP(pc(KT.ads, KT.nmv))}</td>
+    <td class="num"><strong>${fP(pc(KT.cp1, KT.nmv))}</strong></td><td class="num"><strong>${fTr(KT.cp1)}</strong></td></tr>`;
+
+  // 2. Kich ban dang xem
+  const sc = plan.scenarios[plan.active];
+  const T = {rev:0, adsRawA:0, cp1a:0, nmv:0, ads:0, ams:0, cp1:0, kcp1:0, knmv:0};
+  fcVisible().forEach(s => {
+    const x = A.S[s.p], o = fcShopCalc(s.p, sc, A), k = plan.kpi[s.p] || {};
+    set(`fcs-a-nmv-${s.p}`, fTr(x.rev)); set(`fcs-a-roas-${s.p}`, x.roas ? x.roas.toFixed(1) : '—'); set(`fcs-a-cp1p-${s.p}`, fP(x.cp1P));
+    // placeholder = gia tri mac dinh dang dung
+    const ph = (f, v) => { const e = document.querySelector(`#fcTable input[data-sp="${s.p}"][data-sf="${f}"]`); if (e) e.placeholder = v; };
+    ph('nmv', fTr(o.nmvDef).replace('—','')); ph('roas', o.roas ? (+o.roas).toFixed(1) : ''); ph('ams', o.amsP ? (+o.amsP).toFixed(2) : '');
+    ph('cp0', o.cp0P ? (+o.cp0P).toFixed(2) : '');
+    set(`fcs-ads-${s.p}`, fTr(o.ads)); set(`fcs-ams-${s.p}`, fTr(o.ams)); set(`fcs-cp1-${s.p}`, fTr(o.cp1));
+    set(`fcs-cp1p-${s.p}`, `<strong style="color:${(o.cp1P||0)>=0?'var(--green)':'var(--red)'}">${fP(o.cp1P)}</strong>`);
+    set(`fcs-vs-${s.p}`, fcVs(o.cp1P, o.kpiCp1P));
+    set(`fcs-rmin-${s.p}`, fcHasAds(s.p) ? fR(o.roasMin) : '—');
+    T.rev += x.rev; T.adsRawA += x.adsRaw; T.cp1a += x.cp1; T.nmv += o.nmv; T.ads += o.ads; T.ams += o.ams; T.cp1 += o.cp1;
+    if (k.nmv != null && o.kpiCp1P != null) { T.kcp1 += k.nmv * TR * o.kpiCp1P / 100; T.knmv += k.nmv * TR; }
+  });
+  const tCp1P = pc(T.cp1, T.nmv), tK = T.knmv ? T.kcp1 / T.knmv * 100 : null;
+  const adsShopsRev = fcVisible().filter(s => fcHasAds(s.p)).reduce((a, s) => a + A.S[s.p].rev, 0);
+  document.querySelector('#fcTable tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td>
+    <td class="num">${fTr(T.rev)}</td><td class="num">${T.adsRawA ? (adsShopsRev / T.adsRawA).toFixed(1) : '—'}</td><td class="num">${fP(pc(T.cp1a, T.rev))}</td>
+    <td class="num">${fTr(T.nmv)}</td><td></td><td></td><td></td>
+    <td class="num">${fTr(T.ads)}</td><td class="num">${fTr(T.ams)}</td><td class="num">${fTr(T.cp1)}</td>
+    <td class="num"><strong style="color:${(tCp1P||0)>=0?'var(--green)':'var(--red)'}">${fP(tCp1P)}</strong></td><td class="num">${fcVs(tCp1P, tK)}</td><td></td></tr>`;
+
+  // 3. Ke hoach vs Thuc te vs Du bao (kich ban chinh)
+  const main = plan.scenarios[Math.min(plan.main, plan.scenarios.length - 1)];
+  document.getElementById('fcMainLbl').textContent = `(dự báo theo kịch bản chính "${main.name}")`;
+  const c = document.getElementById('fcCompare');
+  c.querySelector('thead').innerHTML = `<tr><th>Shop</th><th>NMV KH</th><th>NMV thực tế</th><th>NMV dự báo</th><th>% đạt KH</th>
+    <th>%CP1 KH</th><th>%CP1 thực tế</th><th>%CP1 dự báo</th><th>Dự báo vs KH</th><th>ROAS KH</th><th>ROAS thực tế</th></tr>`;
+  const C = {k:0, a:0, f:0, kc:0, ac:0, fc:0};
+  c.querySelector('tbody').innerHTML = fcVisible().map(s => {
+    const x = A.S[s.p], k = plan.kpi[s.p] || {}, d = fcKpiDerive(s.p, k), o = fcShopCalc(s.p, main, A);
+    const kn = k.nmv != null ? k.nmv * TR : null;
+    if (kn != null) { C.k += kn; if (d.cp1 != null) C.kc += d.cp1; }
+    C.a += x.rev; C.ac += x.cp1; C.f += o.nmv; C.fc += o.cp1;
+    if (kn == null && !x.rev) return '';
+    return `<tr><td class="lbl">${s.label}</td><td class="num">${fTr(kn)}</td><td class="num">${fTr(x.rev)}</td><td class="num">${fTr(o.nmv)}</td>
+      <td class="num">${kn ? `<span class="${o.nmv>=kn?'fc-ok':'fc-bad'}">${(o.nmv/kn*100).toFixed(0)}%</span>` : '—'}</td>
+      <td class="num">${fP(d.cp1P)}</td><td class="num">${fP(x.cp1P)}</td><td class="num">${fP(o.cp1P)}</td><td class="num">${fcVs(o.cp1P, d.cp1P)}</td>
+      <td class="num">${fcHasAds(s.p) && k.roas ? k.roas : '—'}</td><td class="num">${x.roas ? x.roas.toFixed(1) : '—'}</td></tr>`;
+  }).join('');
+  c.querySelector('tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td><td class="num">${fTr(C.k||null)}</td><td class="num">${fTr(C.a)}</td><td class="num">${fTr(C.f)}</td>
+    <td class="num">${C.k ? `<span class="${C.f>=C.k?'fc-ok':'fc-bad'}">${(C.f/C.k*100).toFixed(0)}%</span>` : '—'}</td>
+    <td class="num">${fP(pc(C.kc, C.k))}</td><td class="num">${fP(pc(C.ac, C.a))}</td><td class="num">${fP(pc(C.fc, C.f))}</td>
+    <td class="num">${fcVs(pc(C.fc, C.f), pc(C.kc, C.k))}</td><td></td><td></td></tr>`;
+}
+
+// ---- Dan bang KPI tu Excel ----
+function fcTogglePaste() { const b = document.getElementById('fcPasteBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
+function fcImportKpi() {
+  const txt = document.getElementById('fcPasteTxt').value, msg = document.getElementById('fcPasteMsg');
+  const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const lines = txt.replace(/\r/g,'').split('\n').map(l => l.split('\t'));
+  const mIdx = +fcMonth().slice(5) - 1;
+  // Tim dong tieu de thang -> cot cua thang dang chon
+  let col = -1;
+  for (const cells of lines) {
+    const j = cells.findIndex(c => c.trim().toLowerCase().slice(0,3) === MONTHS[mIdx]);
+    if (j >= 0 && cells.filter(c => MONTHS.includes(c.trim().toLowerCase().slice(0,3))).length >= 3) { col = j; break; }
+  }
+  if (col < 0) { msg.innerHTML = `<span class="fc-bad">Không thấy dòng tiêu đề tháng (Jan … Dec) có cột ${MONTHS[mIdx].toUpperCase()}. Hãy bôi đen cả dòng tiêu đề.</span>`; return; }
+  const num = v => { v = String(v||'').trim().replace(/%/g,''); if (!v) return null;
+    // "10,593" (phan nghin) / "12.5" / "12,5"
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(v)) v = v.replace(/,/g,''); else v = v.replace(',', '.');
+    const n = parseFloat(v); return isNaN(n) ? null : n; };
+  const findShop = name => { const n = name.trim().toLowerCase(); if (!n) return null;
+    return FC_SHOPS.find(s => s.xls.includes(n)) || null; };
+  const plan = fcPlan(), got = {}, unknown = [];
+  let cur = null;
+  for (const cells of lines) {
+    const a = (cells[0] || '').trim(), b = (cells[1] || '').trim().toLowerCase().replace(/\s+/g,' '), v = num(cells[col]);
+    if (a) { const sh = findShop(a); cur = sh;
+      if (!sh) { if (!/^v\d|^\s*$/i.test(a)) unknown.push(a); continue; }
+      if (!b && v != null) (got[sh.p] = got[sh.p] || {}).nmv = v;   // vd "Sỉ ngoài": NMV nam ngay tren dong ten shop
+      if (!b) continue; }
+    if (!cur || !b) continue;
+    const g = got[cur.p] = got[cur.p] || {};
+    if (b === 'nmv' || b === 'doanh thu' || b === 'gmv') g.nmv = v;
+    else if (b.replace(/\s/g,'') === '%cp0') g.cp0 = v;
+    else if (b.includes('roas')) g.roas = v;
+    else if (b.replace(/\s/g,'').includes('%ams') || b === 'ams') g.ams = v;
+  }
+  const n = Object.keys(got).length;
+  if (!n) { msg.innerHTML = '<span class="fc-bad">Không đọc được shop nào. Kiểm tra lại vùng đã copy.</span>'; return; }
+  for (const p in got) plan.kpi[p] = {...(plan.kpi[p] || {}), ...Object.fromEntries(Object.entries(got[p]).filter(([f,v]) => v != null))};
+  fcTouch(); fcShownKey = null; renderForecast();
+  msg.innerHTML = `<span class="fc-ok">Đã nhập KPI tháng ${fcMonth().slice(5)} cho ${n} shop.</span>` +
+    (unknown.length ? ` <span class="fc-bad">Không nhận ra: ${unknown.join(', ')}</span>` : '') + ' Nhớ bấm Lưu.';
 }
 
 async function saveForecast() {
   const st = document.getElementById('fcStatus'), btn = document.getElementById('fcSaveBtn');
-  const keys = [...fcDirty];
-  if (!keys.length) { st.textContent = 'Không có thay đổi nào để lưu'; st.className = 'status-bar'; return; }
+  const months = [...fcDirty];
+  if (!months.length) { st.textContent = 'Không có thay đổi nào để lưu'; st.className = 'status-bar'; return; }
   btn.disabled = true;
   try {
-    const rows = keys.map(k => { const i = k.indexOf('|'), p = fcPlans[k];
-      return {month: k.slice(0, i), scope: k.slice(i + 1), kpi: p.kpi, scenarios: p.scenarios, main_scenario: p.main || 0,
-              updated_at: new Date().toISOString()}; });
+    const rows = months.map(m => ({month: m, scope: FC_SCOPE, kpi: fcPlans[m].kpi, scenarios: fcPlans[m].scenarios,
+      main_scenario: fcPlans[m].main || 0, updated_at: new Date().toISOString()}));
     const res = await fetch(`${sbUrl()}/rest/v1/forecast_plan`, {method:'POST',
       headers:{'apikey':sbKey(),'Authorization':'Bearer '+sbKey(),'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
       body: JSON.stringify(rows)});
