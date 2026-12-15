@@ -245,7 +245,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="metric"><div class="lbl">Phí sàn</div><div class="val" id="m-fee">—</div><div class="cmp" id="cmp-fee"></div></div>
   <div class="metric" title="CP0 = Doanh thu − Giá vốn − Phí sàn"><div class="lbl" style="white-space:nowrap">CP0 <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">= DT − GV − Phí sàn</span></div><div class="val green" id="m-cp0">—</div><div class="cmp" id="cmp-cp0"></div></div>
   <div class="metric" title="CP0% = CP0 / Doanh thu"><div class="lbl">CP0 %</div><div class="val green" id="m-cp0pct">—</div><div class="cmp" id="cmp-cp0pct"></div></div>
-  <div class="metric" title="Chi phí Ads đã gồm VAT (Shopee × 1,08 · TikTok × 1,05), nhập ở tab Ads &amp; Forecast"><div class="lbl">Ads <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">gồm VAT</span></div><div class="val" id="m-ads">—</div><div class="cmp" id="cmp-ads"></div><div class="note" id="note-ads"></div></div>
+  <div class="metric" title="Chi phí Ads đã gồm VAT, nhập ở tab Ads &amp; Forecast"><div class="lbl">Ads <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">gồm VAT</span></div><div class="val" id="m-ads">—</div><div class="cmp" id="cmp-ads"></div><div class="note" id="note-ads"></div></div>
   <div class="metric" title="Hoa hồng Affiliate (Shopee AMS + TikTok Hoa hồng liên kết)"><div class="lbl">AMS</div><div class="val" id="m-ams">—</div><div class="cmp" id="cmp-ams"></div></div>
   <div class="metric" title="CP1 = CP0 − Ads − AMS"><div class="lbl" style="white-space:nowrap">CP1 <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">= CP0 − Ads − AMS</span></div><div class="val green" id="m-cp1">—</div><div id="m-cp1pct" style="font-size:12px;font-weight:600;margin-top:3px"></div><div class="cmp" id="cmp-cp1"></div></div>
 </div>
@@ -395,7 +395,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <span id="adsStatus" class="status-bar"></span>
     </div>
     <div class="hint" style="margin:-4px 0 10px">
-      Nhập số <b>chưa VAT</b> đúng như sàn hiển thị (Shopee: "Chi phí Dịch vụ Hiển thị" của ngày đó). Dashboard tự nhân × 1,08 (Shopee) và × 1,05 (TikTok).
+      Nhập số <b>chưa VAT</b> đúng như sàn hiển thị (Shopee: "Chi phí Dịch vụ Hiển thị" của ngày đó). Dashboard tự nhân hệ số VAT: <span class="ads-vat-txt"></span>.
     </div>
     <div class="ads-legend">
       <span class="lg-past">Ngày đã qua = chi phí thực tế (tính vào Ads, CP1)</span>
@@ -524,7 +524,15 @@ function setXaTon(mode, el) {
 }
 // ── ADS (nhap tay tren dash, luu bang ads_daily tren Supabase) ──
 // Nhap so CHUA VAT nhu san hien thi; dash tu nhan he so VAT khi tinh
-const ADS_VAT = {shopee: 1.08, tiktok: 1.05};
+// >>> HE SO VAT CUA ADS: sua 2 so nay khi thue thay doi (1.08 = cong 8% VAT). Cac dong chu thich tren dash tu cap nhat theo.
+const ADS_VAT = {shopee: 1.08, tiktok: 1.08};
+const adsVatTxt = () => ADS_VAT.shopee === ADS_VAT.tiktok
+  ? `Shopee & TikTok × ${String(ADS_VAT.shopee).replace('.', ',')}`
+  : `Shopee × ${String(ADS_VAT.shopee).replace('.', ',')} · TikTok × ${String(ADS_VAT.tiktok).replace('.', ',')}`;
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.ads-vat-txt').forEach(e => e.textContent = adsVatTxt());
+  const m = document.getElementById('m-ads'); if (m) m.parentElement.title = `Chi phí Ads đã gồm VAT (${adsVatTxt()}), nhập ở tab Ads & Forecast`;
+});
 const ADS_PLATFORMS = [
   {p:'T2C Mall',      label:'Shopee T2C'},
   {p:'K2C Mall',      label:'Shopee K2C'},
@@ -992,9 +1000,12 @@ function fcRecalc() {
   const main = plan.scenarios[Math.min(plan.main, plan.scenarios.length - 1)];
   document.getElementById('fcMainLbl').textContent = `(dự báo theo kịch bản chính "${main.name}")`;
   const c = document.getElementById('fcCompare');
-  c.querySelector('thead').innerHTML = `<tr><th>Shop</th><th>NMV KH</th><th>NMV thực tế</th><th>NMV dự báo</th><th>% đạt KH</th>
-    <th>%CP1 KH</th><th>%CP1 thực tế</th><th>%CP1 dự báo</th><th>Dự báo vs KH</th><th>ROAS KH</th><th>ROAS thực tế</th></tr>`;
   const C = {k:0, a:0, f:0, kc:0, ac:0, fc:0};
+  // Tien do thoi gian: so ngay da qua (den hom qua) / so ngay trong thang
+  const tpR = (A.N - A.R) / A.N, tp = Math.round(tpR * 100);
+  const fcDat = (a, kh) => { const r = a / kh; return `<span class="${r >= tpR ? 'fc-ok' : 'fc-bad'}">${(r*100).toFixed(0)}%</span>`; };
+  c.querySelector('thead').innerHTML = `<tr><th>Shop</th><th>NMV KH</th><th>NMV thực tế</th><th>NMV dự báo</th><th title="NMV thực tế đến hôm qua / NMV KH cả tháng. Xanh = đang đi nhanh hơn hoặc bằng tiến độ thời gian, đỏ = chậm hơn">% đạt KH<div style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">tiến độ tháng ${tp}%</div></th>
+    <th>%CP1 KH</th><th>%CP1 thực tế</th><th>%CP1 dự báo</th><th>Dự báo vs KH</th><th>ROAS KH</th><th>ROAS thực tế</th></tr>`;
   c.querySelector('tbody').innerHTML = fcVisible().map(s => {
     const x = A.S[s.p], k = plan.kpi[s.p] || {}, d = fcKpiDerive(s.p, k), o = fcShopCalc(s.p, main, A);
     const kn = k.nmv != null ? k.nmv * TR : null;
@@ -1002,12 +1013,12 @@ function fcRecalc() {
     C.a += x.rev; C.ac += x.cp1; C.f += o.nmv; C.fc += o.cp1;
     if (kn == null && !x.rev) return '';
     return `<tr><td class="lbl">${s.label}</td><td class="num">${fTr(kn)}</td><td class="num">${fTr(x.rev)}</td><td class="num">${fTr(o.nmv)}</td>
-      <td class="num">${kn ? `<span class="${o.nmv>=kn?'fc-ok':'fc-bad'}">${(o.nmv/kn*100).toFixed(0)}%</span>` : '—'}</td>
+      <td class="num">${kn ? fcDat(x.rev, kn) : '—'}</td>
       <td class="num">${fP(d.cp1P)}</td><td class="num">${fP(x.cp1P)}</td><td class="num">${fP(o.cp1P)}</td><td class="num">${fcVs(o.cp1P, d.cp1P)}</td>
       <td class="num">${fcHasAds(s.p) && k.roas ? k.roas : '—'}</td><td class="num">${x.roas ? x.roas.toFixed(1) : '—'}</td></tr>`;
   }).join('');
   c.querySelector('tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td><td class="num">${fTr(C.k||null)}</td><td class="num">${fTr(C.a)}</td><td class="num">${fTr(C.f)}</td>
-    <td class="num">${C.k ? `<span class="${C.f>=C.k?'fc-ok':'fc-bad'}">${(C.f/C.k*100).toFixed(0)}%</span>` : '—'}</td>
+    <td class="num">${C.k ? fcDat(C.a, C.k) : '—'}</td>
     <td class="num">${fP(pc(C.kc, C.k))}</td><td class="num">${fP(pc(C.ac, C.a))}</td><td class="num">${fP(pc(C.fc, C.f))}</td>
     <td class="num">${fcVs(pc(C.fc, C.f), pc(C.kc, C.k))}</td><td></td><td></td></tr>`;
 }
