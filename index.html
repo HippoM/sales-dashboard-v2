@@ -439,11 +439,16 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   </div>
   <div class="card" id="yrCard">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">
-      <div class="card-title" style="margin:0">Tổng quan năm <select id="yrYear" class="fc-in" style="width:auto;text-align:left;margin-left:6px" onchange="renderYear(true)"></select></div>
+      <div class="card-title" style="margin:0;display:flex;align-items:center;gap:8px">
+        <button class="btn" id="yrToggle" style="font-size:12px;padding:3px 9px" onclick="yrToggle()" title="Thu gọn / mở rộng"></button>
+        <span style="cursor:pointer" onclick="yrToggle()">Tổng quan năm</span>
+        <select id="yrYear" class="fc-in" style="width:auto;text-align:left" onchange="renderYear(true)"></select></div>
       <div id="yrTabs" style="display:flex;gap:6px"></div>
     </div>
-    <div id="yrNote" class="hint" style="margin-bottom:8px"></div>
-    <div class="tbl-wrap"><table class="fc-table yr-table" id="yrTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <div id="yrBody">
+      <div id="yrNote" class="hint" style="margin-bottom:8px"></div>
+      <div class="tbl-wrap"><table class="fc-table yr-table" id="yrTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
   </div>
   <div class="card" id="fcCard">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -960,21 +965,37 @@ function yrAgg() {
   if (yrCache.key === key) return yrCache.agg;
   const today = todayStr(), agg = {};   // agg[ym][p] = {rev, cogs, fee, r7, byDay, adsRev, adsRawM}
   const t = new Date(today + 'T00:00:00'), f7 = new Date(t); f7.setDate(f7.getDate() - 7); const f7s = dateStr(f7);
-  const G = (ym, p) => ((agg[ym] = agg[ym] || {})[p] = agg[ym][p] || {rev:0, cogs:0, fee:0, r7:0, byDay:{}, adsRev:0, adsRawM:0});
+  const G = (ym, p) => ((agg[ym] = agg[ym] || {})[p] = agg[ym][p] || {rev:0, cogs:0, fee:0, ams:0, adsVat:0, r7:0, byDay:{}, adsRev:0, adsRawM:0, nmvM:0});
   allData.forEach(r => {
     const d = rowDs(r); if (d >= today) return;
     const x = G(d.slice(0,7), r.platform);
-    x.rev += r.revenue; x.cogs += r.cogs; x.fee += r.platform_fee; x.byDay[d] = (x.byDay[d] || 0) + r.revenue;
+    x.rev += r.revenue; x.cogs += r.cogs; x.fee += r.platform_fee; x.ams += r.ams; x.byDay[d] = (x.byDay[d] || 0) + r.revenue;
     if (d >= f7s) x.r7 += r.revenue;
   });
   for (const k in adsRevMap) {
     const [d, p] = k.split('|'); if (d >= today) continue;
-    const x = G(d.slice(0,7), p); x.adsRev += adsRevMap[k]; x.adsRawM += adsMap[k] || 0;
+    const x = G(d.slice(0,7), p); x.adsRev += adsRevMap[k]; x.adsRawM += adsMap[k] || 0; x.nmvM += x.byDay[d] || 0;
+  }
+  for (const k in adsMap) {   // chi phi Ads thuc te (gom VAT) cua ngay da qua
+    const [d, p] = k.split('|'); if (d >= today) continue;
+    G(d.slice(0,7), p).adsVat += adsMap[k] * adsVat(p);
   }
   yrCache = {key, agg};
   return agg;
 }
 function yrSetMetric(m) { yrMetric = m; renderYear(); }
+// Thu gon / mo rong khung Tong quan nam (mac dinh thu gon, nho trang thai tren trinh duyet)
+let yrOpen = (() => { try { return localStorage.getItem('yr_open') === '1'; } catch(e) { return false; } })();
+function yrApplyOpen() {
+  document.getElementById('yrBody').style.display = yrOpen ? '' : 'none';
+  document.getElementById('yrTabs').style.display = yrOpen ? 'flex' : 'none';
+  document.getElementById('yrToggle').textContent = yrOpen ? '▾ Thu gọn' : '▸ Mở';
+}
+function yrToggle() {
+  yrOpen = !yrOpen; try { localStorage.setItem('yr_open', yrOpen ? '1' : '0'); } catch(e) {}
+  yrApplyOpen();
+}
+document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('yrBody')) yrApplyOpen(); });
 function renderYear(fromSelect) {
   const tb = document.getElementById('yrTable'); if (!tb || !allData.length) return;
   const ySel = document.getElementById('yrYear'), curYM = getCurrentYearMonth();
@@ -984,20 +1005,27 @@ function renderYear(fromSelect) {
     ySel.innerHTML = years.map(y => `<option ${y === keep ? 'selected' : ''}>${y}</option>`).join('');
   }
   const Y = ySel.value, agg = yrAgg(), today = todayStr();
-  const MET = {nmv:'NMV', roas:'ROAS Ads', cp0:'%CP0'};
+  const MET = {nmv:'NMV', roas:'ROAS Ads', cp1:'%CP1'};
   document.getElementById('yrTabs').innerHTML = Object.entries(MET).map(([k, l]) =>
     `<button class="quick-btn ${yrMetric === k ? 'active' : ''}" onclick="yrSetMetric('${k}')">${l}</button>`).join('');
   document.getElementById('yrNote').innerHTML = {
     nmv: 'Triệu đồng. Số lớn = Actual (tháng đang chạy = <span style="color:var(--blue)">Forecast</span> theo tốc độ hiện tại, tháng chưa tới = <i>Plan</i>) · số nhỏ = <b>% Plan</b> (xanh ≥ 100%, cam 95–99%, đỏ &lt; 95%).',
     roas: 'ROAS Ads = Doanh số Ads ÷ Chi phí chưa VAT (chỉ những ngày đã nhập doanh số) · số nhỏ = <b>ROAS Plan</b>; Actual thấp hơn Plan tô cam.',
-    cp0: '%CP0 = (Doanh thu − Giá vốn − Phí sàn) ÷ Doanh thu · số nhỏ = <b>chênh lệch so với Plan</b> (điểm %).'}[yrMetric];
+    cp1: '%CP1 = (Doanh thu − Giá vốn − Phí sàn − Ads gồm VAT − AMS) ÷ Doanh thu · số nhỏ = <b>chênh lệch so với Plan</b> (điểm %). Tháng chưa nhập Ads thì %CP1 chưa trừ Ads nên sẽ cao hơn thực tế.'}[yrMetric];
   const months = [...Array(12)].map((_, i) => `${Y}-${String(i + 1).padStart(2, '0')}`);
   const kpiOf = (m, p) => (fcPlans[m] && fcPlans[m].kpi && fcPlans[m].kpi[p]) || {};
   const shops = fcVisible().filter(s => months.some(m => (agg[m] && agg[m][s.p] && agg[m][s.p].rev) || kpiOf(m, s.p).nmv != null));
   const N = m => new Date(+m.slice(0,4), +m.slice(5), 0).getDate();
   // Gia tri 1 o (va de cong dong Tong)
+  // %CP1 Plan cua 1 thang: %CP0 − Ads% (= VAT × %DT tu Ads ÷ ROAS) − %AMS; %DT tu Ads chua nhap -> thuc te thang do, khong co -> 100%
+  const planCp1 = (m, p, k, x) => {
+    if (k.cp0 == null) return null;
+    const share = k.share != null ? k.share : (x.adsRev && x.nmvM ? x.adsRev / x.nmvM * 100 : 100);
+    const adsP = fcHasAds(p) && k.roas > 0 ? adsVat(p) * share / k.roas : 0;
+    return k.cp0 - adsP - (k.ams || 0);
+  };
   const cellData = (m, p) => {
-    const x = (agg[m] && agg[m][p]) || {rev:0, cogs:0, fee:0, r7:0, adsRev:0, adsRawM:0, byDay:{}}, k = kpiOf(m, p);
+    const x = (agg[m] && agg[m][p]) || {rev:0, cogs:0, fee:0, ams:0, adsVat:0, r7:0, adsRev:0, adsRawM:0, nmvM:0, byDay:{}}, k = kpiOf(m, p);
     const st = m < curYM ? 'past' : m === curYM ? 'cur' : 'fut';
     let nmv = x.rev;
     if (st === 'cur') {
@@ -1005,7 +1033,7 @@ function renderYear(fromSelect) {
       nmv = x.rev + (x.r7 > 0 ? x.r7 / 7 : (el ? x.rev / el : 0)) * R;
     }
     if (st === 'fut') nmv = 0;
-    return {st, x, k, nmv, plan: k.nmv != null ? k.nmv * TR : null};
+    return {st, x, k, nmv, plan: k.nmv != null ? k.nmv * TR : null, pCp1: planCp1(m, p, k, x)};
   };
   const pctCls = r => r >= 1 ? 'fc-ok' : r >= 0.95 ? 'fc-warn' : 'fc-bad';
   const fmtCell = (c, tot) => {
@@ -1019,26 +1047,27 @@ function renderYear(fromSelect) {
       if (c.st === 'fut') return `<td class="num fut">${pl ? (+pl).toFixed(1) : '—'}</td>`;
       return `<td class="num ${c.st === 'cur' ? 'cur' : ''}"><span class="${a != null && pl && a < pl ? 'fc-warn' : ''}">${a != null ? a.toFixed(1) : '—'}</span>${pl ? `<span class="sub">${(+pl).toFixed(1)}</span>` : ''}</td>`;
     }
-    const a = c.x.rev ? (c.x.rev - c.x.cogs - c.x.fee) / c.x.rev * 100 : null, pl = tot ? c.planCp0 : c.k.cp0;
+    const a = c.x.rev ? (c.x.rev - c.x.cogs - c.x.fee - c.x.adsVat - c.x.ams) / c.x.rev * 100 : null, pl = tot ? c.planCp1 : c.pCp1;
     if (c.st === 'fut') return `<td class="num fut">${pl != null ? (+pl).toFixed(1) + '%' : '—'}</td>`;
     const g = a != null && pl != null ? a - pl : null;
     return `<td class="num ${c.st === 'cur' ? 'cur' : ''}">${a != null ? a.toFixed(1) + '%' : '—'}${g != null ? `<span class="sub ${g >= 0 ? 'fc-ok' : 'fc-bad'}">${g >= 0 ? '+' : ''}${g.toFixed(1)}</span>` : ''}</td>`;
   };
   // Cot Ca nam: NMV = luy ke Actual (+ Forecast thang dang chay) va % Plan cung ky; ROAS / %CP0 = ca nam den nay
-  const sumCells = cs => {
-    const o = {st:'past', x:{rev:0, cogs:0, fee:0, adsRev:0, adsRawM:0}, k:{}, nmv:0, plan:0, pr:0, prw:0, pc:0, pcw:0};
+  const sumCells = (cs, incFut) => {   // incFut: tinh ca Plan thang chua toi (dung cho cot thang tuong lai)
+    const o = {st:'past', x:{rev:0, cogs:0, fee:0, ams:0, adsVat:0, adsRev:0, adsRawM:0}, k:{}, nmv:0, plan:0, pr:0, prw:0, pc:0, pcw:0};
     cs.forEach(c => {
-      o.x.rev += c.x.rev; o.x.cogs += c.x.cogs; o.x.fee += c.x.fee; o.x.adsRev += c.x.adsRev; o.x.adsRawM += c.x.adsRawM;
+      o.x.rev += c.x.rev; o.x.cogs += c.x.cogs; o.x.fee += c.x.fee; o.x.ams += c.x.ams; o.x.adsVat += c.x.adsVat; o.x.adsRev += c.x.adsRev; o.x.adsRawM += c.x.adsRawM;
       if (c.st !== 'fut') { o.nmv += c.nmv; if (c.plan) o.plan += c.plan; }
-      const w = c.plan || 0;
+      const w = (c.st !== 'fut' || incFut) ? (c.plan || 0) : 0;
       if (c.k.roas && w) { o.pr += w / c.k.roas; o.prw += w; }
-      if (c.k.cp0 != null && w) { o.pc += w * c.k.cp0; o.pcw += w; }
+      const pc1 = c.pCp1 != null ? c.pCp1 : c.planCp1;
+      if (pc1 != null && w) { o.pc += w * pc1; o.pcw += w; }
     });
-    o.planRoas = o.pr ? o.prw / o.pr : null; o.planCp0 = o.pcw ? o.pc / o.pcw : null; o.plan = o.plan || null;
+    o.planRoas = o.pr ? o.prw / o.pr : null; o.planCp1 = o.pcw ? o.pc / o.pcw : null; o.plan = o.plan || null;
     return o;
   };
   const sumMonth = (m, list) => {
-    const cs = list.map(s => cellData(m, s.p)), o = sumCells(cs);
+    const cs = list.map(s => cellData(m, s.p)), o = sumCells(cs, true);
     o.st = cs.length ? cs[0].st : (m < curYM ? 'past' : m === curYM ? 'cur' : 'fut');
     if (o.st === 'fut') o.plan = cs.reduce((t, c) => t + (c.plan || 0), 0) || null;
     return o;
