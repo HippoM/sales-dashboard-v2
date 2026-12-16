@@ -146,7 +146,26 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .fc-table tr.key td{font-weight:700}
 .fc-table tr.sep td{border-bottom:none;padding:10px 10px 4px;font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.04em}
 .fc-table select{padding:5px 6px;border:0.5px solid var(--border2);border-radius:4px;background:var(--surface2);color:var(--text);font-size:12px;font-family:inherit}
-.fc-ok{color:var(--green);font-weight:600}.fc-bad{color:var(--red);font-weight:600}
+.fc-ok{color:var(--green);font-weight:600}.fc-bad{color:var(--red);font-weight:600}.fc-warn{color:var(--amber);font-weight:600}
+.fc-pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+.fc-pill.g{background:rgba(29,158,117,.15);color:var(--green)}.fc-pill.a{background:rgba(186,117,23,.16);color:var(--amber)}.fc-pill.r{background:rgba(226,75,74,.15);color:var(--red)}
+.fc-table tr.row-r td{background:rgba(226,75,74,.06)}.fc-table tr.row-a td{background:rgba(186,117,23,.05)}
+.fc-table .mute{color:var(--text3)}.fc-table th.grp{text-align:center;border-bottom:none;color:var(--text2)}
+.fc-table td.gl,.fc-table th.gl{border-left:0.5px solid var(--border2)}
+.fc-sumbar{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}
+.fc-kpi{flex:1 1 170px;background:var(--surface2);border-radius:8px;padding:10px 14px}
+.fc-kpi .t{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.fc-kpi .v{font-size:20px;font-weight:600;margin-top:2px}.fc-kpi .s{font-size:11px;color:var(--text3);margin-top:2px}
+.fc-alert{border-left:3px solid var(--red);background:rgba(226,75,74,.06);border-radius:4px;padding:7px 12px;margin-bottom:6px;font-size:12.5px;line-height:1.5}
+.fc-alert.a{border-left-color:var(--amber);background:rgba(186,117,23,.06)}
+.fc-alert.g{border-left-color:var(--green);background:rgba(29,158,117,.06);color:var(--text2)}
+.fc-alert b{color:var(--text)}
+.yr-table td,.yr-table th{padding:6px 8px;white-space:nowrap}
+.yr-table td .sub{display:block;font-size:10.5px;font-weight:400;color:var(--text3);margin-top:1px}
+.yr-table td .sub.fc-ok{color:var(--green)}.yr-table td .sub.fc-warn{color:var(--amber)}.yr-table td .sub.fc-bad{color:var(--red)}
+.yr-table th.cur{color:var(--blue)}.yr-table td.cur{background:rgba(55,138,221,0.06)}
+.yr-table td.fut{color:var(--text3);font-style:italic}
+.yr-table td.yt,.yr-table th.yt{border-left:0.5px solid var(--border2);font-weight:600}
 .fc-x{border:none;background:none;color:var(--text3);cursor:pointer;font-size:14px;padding:0 4px}.fc-x:hover{color:var(--red)}
 </style>
 </head>
@@ -418,9 +437,17 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <table class="ads-grid" id="adsGrid" style="width:auto"><thead></thead><tbody></tbody><tfoot></tfoot></table>
     </div>
   </div>
+  <div class="card" id="yrCard">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+      <div class="card-title" style="margin:0">Tổng quan năm <select id="yrYear" class="fc-in" style="width:auto;text-align:left;margin-left:6px" onchange="renderYear(true)"></select></div>
+      <div id="yrTabs" style="display:flex;gap:6px"></div>
+    </div>
+    <div id="yrNote" class="hint" style="margin-bottom:8px"></div>
+    <div class="tbl-wrap"><table class="fc-table yr-table" id="yrTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+  </div>
   <div class="card" id="fcCard">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <div class="card-title" style="margin:0">Forecast &amp; Kế hoạch tháng <span id="fcMonthLbl"></span> <span style="font-weight:400;color:var(--text3)">· theo từng shop · tiền tính bằng triệu đồng</span>
+      <div class="card-title" style="margin:0">Plan &amp; Forecast tháng <span id="fcMonthLbl"></span> <span style="font-weight:400;color:var(--text3)">· theo từng shop · tiền tính bằng triệu đồng</span>
         <div id="fcScopeNote" style="font-size:11px;font-weight:400;color:var(--text3);margin-top:2px"></div></div>
       <div style="display:flex;gap:10px;align-items:center">
         <span id="fcStatus" class="status-bar"></span>
@@ -428,7 +455,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       </div>
     </div>
 
-    <div class="fc-sub" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">1 · KPI tháng (kế hoạch)
+    <div class="fc-sub" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">1 · KPI tháng
       <button class="btn" style="font-size:12px;padding:4px 10px;text-transform:none;letter-spacing:0" onclick="fcTogglePaste()">📋 Dán từ bảng KPI Excel</button></div>
     <div id="fcPasteBox" style="display:none;margin-bottom:12px">
       <div class="hint" style="margin-bottom:6px">Trong file Excel, bôi đen <b>cả bảng</b> từ ô tên shop đến hết cột tháng cần nhập, <b>gồm cả dòng tiêu đề tháng</b> (Jan … Dec), Ctrl+C rồi dán vào ô dưới. Dash tự lấy đúng cột của tháng đang chọn.</div>
@@ -437,13 +464,17 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </div>
     <div class="tbl-wrap"><table class="fc-table" id="fcKpiTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
 
-    <div class="fc-sub">2 · Kịch bản cho những ngày còn lại <span id="fcRemain" style="text-transform:none;font-weight:400;color:var(--text3)"></span></div>
+    <div class="fc-sub">2 · Scenarios <span id="fcRemain" style="text-transform:none;font-weight:400;color:var(--text3)"></span></div>
     <div id="fcTabs" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"></div>
     <div class="tbl-wrap"><table class="fc-table" id="fcTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
     <div class="hint" style="margin-top:6px">Ô trống = dùng giá trị mặc định (chữ mờ): kịch bản <b>dựa trên KPI</b> lấy theo KPI tháng, kịch bản <b>dựa trên tốc độ hiện tại</b> lấy theo thực tế (doanh thu TB 7 ngày gần nhất, ROAS/AMS%/CP0% từ đầu tháng). <b>ROAS Ads</b> = Doanh số Ads ÷ Chi phí Ads chưa VAT (như sàn báo); <b>% DT Ads</b> = Doanh số Ads ÷ NMV (cùng những ngày đã nhập doanh số). Chi phí Ads ngày còn lại = NMV còn lại × % DT Ads ÷ ROAS Ads × VAT. Ads trong kết quả đã gồm VAT. Phần đã qua luôn dùng số thực tế.</div>
 
-    <div class="fc-sub">3 · Kế hoạch vs Thực tế vs Dự báo <span id="fcMainLbl" style="text-transform:none;font-weight:400;color:var(--text3)"></span></div>
+    <div class="fc-sub">3 · Plan – Actual – Forecast <span id="fcMainLbl" style="text-transform:none;font-weight:400;color:var(--text3)"></span></div>
+    <div id="fcAlerts"></div>
     <div class="tbl-wrap"><table class="fc-table" id="fcCompare"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+
+
+
   </div>
 </div>
 </div>
@@ -920,6 +951,111 @@ const fcVs = (v, t) => (v == null || t == null) ? '—'
 
 // Shop hien trong Forecast = shop dang chon o bo loc Shop phia tren (Tong cung chi cong cac shop nay)
 const fcVisible = () => FC_SHOPS.filter(x => activePlatforms.has(x.p));
+
+// ── TONG QUAN NAM: hang = shop, cot = thang. Thang da qua = Actual, thang dang chay = Forecast (toc do hien tai),
+// thang tuong lai = Plan. So nho: NMV -> % Plan; ROAS -> ROAS Plan; %CP0 -> chenh lech pp so voi Plan.
+let yrMetric = 'nmv', yrCache = {key:null, agg:null};
+function yrAgg() {
+  const key = allData.length + '|' + Object.keys(adsMap).length + '|' + Object.keys(adsRevMap).length + '|' + todayStr();
+  if (yrCache.key === key) return yrCache.agg;
+  const today = todayStr(), agg = {};   // agg[ym][p] = {rev, cogs, fee, r7, byDay, adsRev, adsRawM}
+  const t = new Date(today + 'T00:00:00'), f7 = new Date(t); f7.setDate(f7.getDate() - 7); const f7s = dateStr(f7);
+  const G = (ym, p) => ((agg[ym] = agg[ym] || {})[p] = agg[ym][p] || {rev:0, cogs:0, fee:0, r7:0, byDay:{}, adsRev:0, adsRawM:0});
+  allData.forEach(r => {
+    const d = rowDs(r); if (d >= today) return;
+    const x = G(d.slice(0,7), r.platform);
+    x.rev += r.revenue; x.cogs += r.cogs; x.fee += r.platform_fee; x.byDay[d] = (x.byDay[d] || 0) + r.revenue;
+    if (d >= f7s) x.r7 += r.revenue;
+  });
+  for (const k in adsRevMap) {
+    const [d, p] = k.split('|'); if (d >= today) continue;
+    const x = G(d.slice(0,7), p); x.adsRev += adsRevMap[k]; x.adsRawM += adsMap[k] || 0;
+  }
+  yrCache = {key, agg};
+  return agg;
+}
+function yrSetMetric(m) { yrMetric = m; renderYear(); }
+function renderYear(fromSelect) {
+  const tb = document.getElementById('yrTable'); if (!tb || !allData.length) return;
+  const ySel = document.getElementById('yrYear'), curYM = getCurrentYearMonth();
+  if (!fromSelect) {
+    const years = [...new Set([...allData.map(r => rowDs(r).slice(0,4)), ...Object.keys(fcPlans).map(m => m.slice(0,4)), curYM.slice(0,4)])].sort();
+    const keep = ySel.value || curYM.slice(0,4);
+    ySel.innerHTML = years.map(y => `<option ${y === keep ? 'selected' : ''}>${y}</option>`).join('');
+  }
+  const Y = ySel.value, agg = yrAgg(), today = todayStr();
+  const MET = {nmv:'NMV', roas:'ROAS Ads', cp0:'%CP0'};
+  document.getElementById('yrTabs').innerHTML = Object.entries(MET).map(([k, l]) =>
+    `<button class="quick-btn ${yrMetric === k ? 'active' : ''}" onclick="yrSetMetric('${k}')">${l}</button>`).join('');
+  document.getElementById('yrNote').innerHTML = {
+    nmv: 'Triệu đồng. Số lớn = Actual (tháng đang chạy = <span style="color:var(--blue)">Forecast</span> theo tốc độ hiện tại, tháng chưa tới = <i>Plan</i>) · số nhỏ = <b>% Plan</b> (xanh ≥ 100%, cam 95–99%, đỏ &lt; 95%).',
+    roas: 'ROAS Ads = Doanh số Ads ÷ Chi phí chưa VAT (chỉ những ngày đã nhập doanh số) · số nhỏ = <b>ROAS Plan</b>; Actual thấp hơn Plan tô cam.',
+    cp0: '%CP0 = (Doanh thu − Giá vốn − Phí sàn) ÷ Doanh thu · số nhỏ = <b>chênh lệch so với Plan</b> (điểm %).'}[yrMetric];
+  const months = [...Array(12)].map((_, i) => `${Y}-${String(i + 1).padStart(2, '0')}`);
+  const kpiOf = (m, p) => (fcPlans[m] && fcPlans[m].kpi && fcPlans[m].kpi[p]) || {};
+  const shops = fcVisible().filter(s => months.some(m => (agg[m] && agg[m][s.p] && agg[m][s.p].rev) || kpiOf(m, s.p).nmv != null));
+  const N = m => new Date(+m.slice(0,4), +m.slice(5), 0).getDate();
+  // Gia tri 1 o (va de cong dong Tong)
+  const cellData = (m, p) => {
+    const x = (agg[m] && agg[m][p]) || {rev:0, cogs:0, fee:0, r7:0, adsRev:0, adsRawM:0, byDay:{}}, k = kpiOf(m, p);
+    const st = m < curYM ? 'past' : m === curYM ? 'cur' : 'fut';
+    let nmv = x.rev;
+    if (st === 'cur') {
+      const n = N(m), R = n - (+today.slice(8) - 1), el = n - R;
+      nmv = x.rev + (x.r7 > 0 ? x.r7 / 7 : (el ? x.rev / el : 0)) * R;
+    }
+    if (st === 'fut') nmv = 0;
+    return {st, x, k, nmv, plan: k.nmv != null ? k.nmv * TR : null};
+  };
+  const pctCls = r => r >= 1 ? 'fc-ok' : r >= 0.95 ? 'fc-warn' : 'fc-bad';
+  const fmtCell = (c, tot) => {
+    if (yrMetric === 'nmv') {
+      if (c.st === 'fut') return c.plan ? `<td class="num fut">${fTr(c.plan)}</td>` : '<td class="num fut">—</td>';
+      if (!c.nmv && !c.plan) return `<td class="num ${c.st === 'cur' ? 'cur' : ''}">—</td>`;
+      return `<td class="num ${c.st === 'cur' ? 'cur' : ''}">${fTr(c.nmv)}${c.plan ? `<span class="sub ${pctCls(c.nmv / c.plan)}">${(c.nmv / c.plan * 100).toFixed(0)}%</span>` : ''}</td>`;
+    }
+    if (yrMetric === 'roas') {
+      const a = c.x.adsRawM ? c.x.adsRev / c.x.adsRawM : null, pl = tot ? c.planRoas : c.k.roas;
+      if (c.st === 'fut') return `<td class="num fut">${pl ? (+pl).toFixed(1) : '—'}</td>`;
+      return `<td class="num ${c.st === 'cur' ? 'cur' : ''}"><span class="${a != null && pl && a < pl ? 'fc-warn' : ''}">${a != null ? a.toFixed(1) : '—'}</span>${pl ? `<span class="sub">${(+pl).toFixed(1)}</span>` : ''}</td>`;
+    }
+    const a = c.x.rev ? (c.x.rev - c.x.cogs - c.x.fee) / c.x.rev * 100 : null, pl = tot ? c.planCp0 : c.k.cp0;
+    if (c.st === 'fut') return `<td class="num fut">${pl != null ? (+pl).toFixed(1) + '%' : '—'}</td>`;
+    const g = a != null && pl != null ? a - pl : null;
+    return `<td class="num ${c.st === 'cur' ? 'cur' : ''}">${a != null ? a.toFixed(1) + '%' : '—'}${g != null ? `<span class="sub ${g >= 0 ? 'fc-ok' : 'fc-bad'}">${g >= 0 ? '+' : ''}${g.toFixed(1)}</span>` : ''}</td>`;
+  };
+  // Cot Ca nam: NMV = luy ke Actual (+ Forecast thang dang chay) va % Plan cung ky; ROAS / %CP0 = ca nam den nay
+  const sumCells = cs => {
+    const o = {st:'past', x:{rev:0, cogs:0, fee:0, adsRev:0, adsRawM:0}, k:{}, nmv:0, plan:0, pr:0, prw:0, pc:0, pcw:0};
+    cs.forEach(c => {
+      o.x.rev += c.x.rev; o.x.cogs += c.x.cogs; o.x.fee += c.x.fee; o.x.adsRev += c.x.adsRev; o.x.adsRawM += c.x.adsRawM;
+      if (c.st !== 'fut') { o.nmv += c.nmv; if (c.plan) o.plan += c.plan; }
+      const w = c.plan || 0;
+      if (c.k.roas && w) { o.pr += w / c.k.roas; o.prw += w; }
+      if (c.k.cp0 != null && w) { o.pc += w * c.k.cp0; o.pcw += w; }
+    });
+    o.planRoas = o.pr ? o.prw / o.pr : null; o.planCp0 = o.pcw ? o.pc / o.pcw : null; o.plan = o.plan || null;
+    return o;
+  };
+  const sumMonth = (m, list) => {
+    const cs = list.map(s => cellData(m, s.p)), o = sumCells(cs);
+    o.st = cs.length ? cs[0].st : (m < curYM ? 'past' : m === curYM ? 'cur' : 'fut');
+    if (o.st === 'fut') o.plan = cs.reduce((t, c) => t + (c.plan || 0), 0) || null;
+    return o;
+  };
+  const ytCell = c => fmtCell(c, true).replace('<td class="num', '<td class="num yt').replace(' cur"', '"');
+  tb.querySelector('thead').innerHTML = `<tr><th>Shop</th>${months.map(m => {
+      const st = m < curYM ? '' : m === curYM ? 'cur' : 'fut';
+      return `<th class="${st === 'cur' ? 'cur' : ''}">T${+m.slice(5)}${st === 'cur' ? '<div style="font-weight:400;text-transform:none;letter-spacing:0">Forecast</div>' : st === 'fut' ? '<div style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">Plan</div>' : ''}</th>`;
+    }).join('')}<th class="yt">Cả năm<div style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">đến nay</div></th></tr>`;
+  const allCells = [];
+  tb.querySelector('tbody').innerHTML = shops.map(s => {
+    const cs = months.map(m => cellData(m, s.p)); allCells.push(...cs);
+    return `<tr><td class="lbl">${s.label}</td>${cs.map(c => fmtCell(c)).join('')}${ytCell(sumCells(cs))}</tr>`;
+  }).join('') || `<tr><td colspan="14" class="hint">Chưa có dữ liệu năm ${Y}</td></tr>`;
+  const tots = months.map(m => sumMonth(m, shops));
+  tb.querySelector('tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td>${tots.map(c => fmtCell(c, true)).join('')}${ytCell(sumCells(allCells))}</tr>`;
+}
 function renderForecast() {
   if (!document.getElementById('fcKpiTable') || !allData.length) return;
   const month = fcMonth(), A = fcActual(month), plan = fcPlan(); fcA = A;
@@ -935,6 +1071,7 @@ function renderForecast() {
   const st = document.getElementById('fcStatus');
   if (!fcDirty.has(month) && st.textContent === 'Có thay đổi chưa lưu') st.textContent = '';
   fcRecalc();
+  renderYear();
 }
 
 // ---- 1. KPI ----
@@ -955,20 +1092,19 @@ function fcSetKpi(el) {
   const plan = fcPlan(), p = el.dataset.kp, f = el.dataset.kf;
   plan.kpi[p] = plan.kpi[p] || {};
   plan.kpi[p][f] = el.value.trim() === '' ? null : +el.value;
-  fcTouch(); fcRecalc();
+  fcTouch(); fcRecalc(); renderYear(true);
 }
 
 // ---- 2. Kich ban ----
 function fcBuildTabs(plan) {
   document.getElementById('fcTabs').innerHTML = plan.scenarios.map((sc, i) =>
-    `<button class="quick-btn ${plan.active===i?'active':''}" onclick="fcSelect(${i})">${plan.main===i?'★ ':''}${sc.name}</button>`).join('') +
+    `<button class="quick-btn ${plan.active===i?'active':''}" onclick="fcSelect(${i})">${sc.name}</button>`).join('') +
     `<button class="quick-btn" onclick="fcAdd()">+ Thêm kịch bản</button>
      <span style="flex:1"></span>
      <input class="fc-in name" style="width:170px" value="${plan.scenarios[plan.active].name.replace(/"/g,'&quot;')}" onchange="fcRename(this.value)" title="Đổi tên kịch bản">
      <select class="fc-in" style="width:auto;text-align:left" onchange="fcSetBase(this.value)" title="Ô trống lấy mặc định theo">
        <option value="kpi" ${plan.scenarios[plan.active].base==='kpi'?'selected':''}>Mặc định theo KPI</option>
        <option value="run" ${plan.scenarios[plan.active].base!=='kpi'?'selected':''}>Mặc định theo tốc độ hiện tại</option></select>
-     <button class="btn" style="font-size:12px;padding:5px 10px" onclick="fcSetMain()" ${plan.main===plan.active?'disabled':''}>★ Đặt làm kịch bản chính</button>
      ${plan.scenarios.length > 1 ? `<button class="btn" style="font-size:12px;padding:5px 10px" onclick="fcRemove()">✕ Xoá</button>` : ''}`;
 }
 function fcBuildScenario(plan, A) {
@@ -1046,7 +1182,7 @@ function fcRecalc() {
     set(`fcs-a-nmv-${s.p}`, fTr(x.rev)); set(`fcs-a-roas-${s.p}`, x.roas ? x.roas.toFixed(1) : '—'); set(`fcs-a-share-${s.p}`, x.share != null ? x.share.toFixed(1) + '%' : '—'); set(`fcs-a-cp1p-${s.p}`, fP(x.cp1P));
     // placeholder = gia tri mac dinh dang dung
     const ph = (f, v) => { const e = document.querySelector(`#fcTable input[data-sp="${s.p}"][data-sf="${f}"]`); if (e) e.placeholder = v; };
-    ph('nmv', fTr(o.nmvDef).replace('—','')); ph('roas', o.roas ? (+o.roas).toFixed(1) : ''); ph('share', o.share ? (o.share >= 100 ? '100' : (+o.share).toFixed(1)) : ''); ph('ams', o.amsP ? (+o.amsP).toFixed(2) : '');
+    ph('nmv', fTr(o.nmvDef).replace('—','')); ph('roas', o.roas ? (+o.roas).toFixed(1) : ''); ph('share', o.share ? (+o.share).toFixed(1) : ''); ph('ams', o.amsP ? (+o.amsP).toFixed(2) : '');
     ph('cp0', o.cp0P ? (+o.cp0P).toFixed(2) : '');
     set(`fcs-ads-${s.p}`, fTr(o.ads)); set(`fcs-ams-${s.p}`, fTr(o.ams)); set(`fcs-cp1-${s.p}`, fTr(o.cp1));
     set(`fcs-cp1p-${s.p}`, `<strong style="color:${(o.cp1P||0)>=0?'var(--green)':'var(--red)'}">${fP(o.cp1P)}</strong>`);
@@ -1062,31 +1198,84 @@ function fcRecalc() {
     <td class="num">${fTr(T.ads)}</td><td class="num">${fTr(T.ams)}</td><td class="num">${fTr(T.cp1)}</td>
     <td class="num"><strong style="color:${(tCp1P||0)>=0?'var(--green)':'var(--red)'}">${fP(tCp1P)}</strong></td><td class="num">${fcVs(tCp1P, tK)}</td><td></td></tr>`;
 
-  // 3. Ke hoach vs Thuc te vs Du bao (kich ban chinh)
-  const main = plan.scenarios[Math.min(plan.main, plan.scenarios.length - 1)];
-  document.getElementById('fcMainLbl').textContent = `(dự báo theo kịch bản chính "${main.name}")`;
+  // 1. TINH HINH THUC HIEN KPI
+  // Luy ke TH = den het hom qua. Uoc TH ca thang = luy ke + so ngay con lai x toc do hien tai (TB 7 ngay gan nhat,
+  // ROAS / %AMS / %CP0 tu dau thang) -> khong phu thuoc kich ban nhap tay.
+  const RUN = {base:'run', shops:{}};
+  const elapsed = A.N - A.R, tpR = elapsed / A.N, tp = Math.round(tpR * 100);
+  document.getElementById('fcMainLbl').textContent = A.R > 0
+    ? `(Actual: lũy kế đến hết hôm qua · Forecast: theo tốc độ hiện tại · chuẩn tiến độ ${tp}% = ${elapsed}/${A.N} ngày)`
+    : '(tháng đã kết thúc)';
   const c = document.getElementById('fcCompare');
-  const C = {k:0, a:0, f:0, kc:0, ac:0, fc:0};
-  // Tien do thoi gian: so ngay da qua (den hom qua) / so ngay trong thang
-  const tpR = (A.N - A.R) / A.N, tp = Math.round(tpR * 100);
-  const fcDat = (a, kh) => { const r = a / kh; return `<span class="${r >= tpR ? 'fc-ok' : 'fc-bad'}">${(r*100).toFixed(0)}%</span>`; };
-  c.querySelector('thead').innerHTML = `<tr><th>Shop</th><th>NMV KH</th><th>NMV thực tế</th><th>NMV dự báo</th><th title="NMV thực tế đến hôm qua / NMV KH cả tháng. Xanh = đang đi nhanh hơn hoặc bằng tiến độ thời gian, đỏ = chậm hơn">% đạt KH<div style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">tiến độ tháng ${tp}%</div></th>
-    <th>%CP1 KH</th><th>%CP1 thực tế</th><th>%CP1 dự báo</th><th>Dự báo vs KH</th><th>ROAS Ads KH</th><th>ROAS Ads thực tế</th></tr>`;
-  c.querySelector('tbody').innerHTML = fcVisible().map(s => {
-    const x = A.S[s.p], k = plan.kpi[s.p] || {}, d = fcKpiDerive(s.p, k), o = fcShopCalc(s.p, main, A);
+  const fD = v => (v == null || !isFinite(v)) ? '—' : new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1}).format(v / TR);
+  const C = {k:0, a:0, f:0, kc:0, ac:0, fc:0, ka:0};
+  const rows = [], alerts = [];
+  fcVisible().forEach(s => {
+    const x = A.S[s.p], k = plan.kpi[s.p] || {}, d = fcKpiDerive(s.p, k), o = fcShopCalc(s.p, RUN, A);
     const kn = k.nmv != null ? k.nmv * TR : null;
-    if (kn != null) { C.k += kn; if (d.cp1 != null) C.kc += d.cp1; }
+    if (kn == null && !x.rev) return;
+    if (kn != null) { C.k += kn; C.ka += x.rev; if (d.cp1 != null) C.kc += d.cp1; }
     C.a += x.rev; C.ac += x.cp1; C.f += o.nmv; C.fc += o.cp1;
-    if (kn == null && !x.rev) return '';
-    return `<tr><td class="lbl">${s.label}</td><td class="num">${fTr(kn)}</td><td class="num">${fTr(x.rev)}</td><td class="num">${fTr(o.nmv)}</td>
-      <td class="num">${kn ? fcDat(x.rev, kn) : '—'}</td>
-      <td class="num">${fP(d.cp1P)}</td><td class="num">${fP(x.cp1P)}</td><td class="num">${fP(o.cp1P)}</td><td class="num">${fcVs(o.cp1P, d.cp1P)}</td>
-      <td class="num">${fcHasAds(s.p) && k.roas ? k.roas : '—'}</td><td class="num">${x.roas ? x.roas.toFixed(1) : '—'}</td></tr>`;
-  }).join('');
-  c.querySelector('tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td><td class="num">${fTr(C.k||null)}</td><td class="num">${fTr(C.a)}</td><td class="num">${fTr(C.f)}</td>
-    <td class="num">${C.k ? fcDat(C.a, C.k) : '—'}</td>
-    <td class="num">${fP(pc(C.kc, C.k))}</td><td class="num">${fP(pc(C.ac, C.a))}</td><td class="num">${fP(pc(C.fc, C.f))}</td>
-    <td class="num">${fcVs(pc(C.fc, C.f), pc(C.kc, C.k))}</td><td></td><td></td></tr>`;
+    // --- Danh gia ---
+    const need = kn != null && A.R > 0 ? Math.max(0, kn - x.rev) / A.R : null;   // can / ngay
+    const cur  = x.revDay;                                                         // dang / ngay (TB 7 ngay)
+    const ratio = need != null ? (cur > 0 ? need / cur : (need > 0 ? Infinity : 0)) : null;
+    const dat  = kn ? x.rev / kn : null;
+    const lvRev = kn == null ? 0 : A.R > 0 ? (ratio <= 1 ? 0 : ratio <= 1.15 ? 1 : 2) : (dat >= 1 ? 0 : dat >= 0.95 ? 1 : 2);
+    const gap  = (o.cp1P != null && d.cp1P != null) ? o.cp1P - d.cp1P : null;
+    const lvCp1 = gap == null ? 0 : gap >= 0 ? 0 : gap >= -0.5 ? 1 : 2;
+    const lvRoas = fcHasAds(s.p) && k.roas && x.roas && x.roas < k.roas ? 1 : 0;
+    const lv = Math.max(lvRev, lvCp1, lvRoas);
+    const notes = [];
+    if (lvRev) notes.push(A.R > 0
+      ? `Doanh thu: cần <b>${fD(need)} tr/ngày</b> trong ${A.R} ngày còn lại, đang chạy ${fD(cur)} tr/ngày${isFinite(ratio) ? ` (phải tăng ${((ratio - 1) * 100).toFixed(0)}%)` : ''}`
+      : `Doanh thu: chỉ đạt ${(dat * 100).toFixed(0)}% Plan`);
+    if (lvCp1) notes.push(`%CP1 Forecast ${fP(o.cp1P)} so với Plan ${fP(d.cp1P)} (<b>${gap.toFixed(2)} pp</b>)${o.roasMin != null && isFinite(o.roasMin) ? ` → cần ROAS Ads ≥ <b>${o.roasMin.toFixed(1)}</b> cho những ngày còn lại` : o.roasMin === Infinity ? ' → cắt Ads cũng không đủ, cần xem lại %CP0 / %AMS' : ''}`);
+    if (lvRoas) notes.push(`ROAS Ads ${x.roas.toFixed(1)} thấp hơn Plan ${k.roas}`);
+    if (lv) alerts.push({lv, html: `<b>${s.label}</b> · ${notes.join(' · ')}`, w: kn || x.rev});
+    const pill = kn == null ? '<span class="mute">chưa có KPI</span>'
+      : `<span class="fc-pill ${['g','a','r'][lv]}">${['Đúng tiến độ','Cần theo dõi','Rủi ro'][lv]}</span>`;
+    const datCls = dat == null ? '' : dat >= tpR ? 'fc-ok' : dat >= tpR - 0.05 ? 'fc-warn' : 'fc-bad';
+    const needCls = ratio == null ? 'mute' : ratio <= 1 ? 'mute' : ratio <= 1.15 ? 'fc-warn' : 'fc-bad';
+    rows.push({lv, w: kn || 0, hasK: kn != null, label: s.label, html: `<tr class="${kn == null ? '' : ['','row-a','row-r'][lv]}"><td class="lbl">${s.label}</td>
+      <td class="num mute gl">${fTr(kn)}</td><td class="num"><b>${fTr(x.rev)}</b></td>
+      <td class="num">${dat != null ? `<span class="${datCls}">${(dat * 100).toFixed(0)}%</span>` : '—'}</td>
+      <td class="num ${needCls}">${need != null ? fD(need) : '—'}</td><td class="num">${fD(cur)}</td><td class="num">${fTr(o.nmv)}</td>
+      <td class="num mute gl">${fP(d.cp1P)}</td><td class="num">${fP(x.cp1P)}</td>
+      <td class="num"><b class="${gap == null ? '' : ['fc-ok','fc-warn','fc-bad'][lvCp1]}">${fP(o.cp1P)}</b></td>
+      <td class="num mute gl">${fcHasAds(s.p) && k.roas ? k.roas : '—'}</td><td class="num ${lvRoas ? 'fc-warn' : ''}">${x.roas ? x.roas.toFixed(1) : '—'}</td>
+      <td class="gl" style="text-align:center">${pill}</td></tr>`});
+  });
+  // Shop rui ro len dau, trong cung muc thi shop lon truoc
+  rows.sort((a, b) => b.lv - a.lv || b.w - a.w);
+  c.querySelector('thead').innerHTML = `<tr><th rowspan="2">Shop</th>
+      <th colspan="6" class="grp gl">Doanh thu NMV (triệu)</th><th colspan="3" class="grp gl">%CP1</th><th colspan="2" class="grp gl">ROAS Ads</th>
+      <th rowspan="2" class="gl" style="text-align:center">Đánh giá</th></tr>
+    <tr><th class="gl mute">Plan</th><th>Actual</th><th title="Actual lũy kế / Plan cả tháng. So với chuẩn tiến độ ${tp}% (= ${elapsed}/${A.N} ngày đã qua): xanh = bằng hoặc vượt, cam = chậm dưới 5 điểm, đỏ = chậm hơn">% Plan<div class="mute" style="font-weight:400;text-transform:none;letter-spacing:0">chuẩn ${tp}%</div></th>
+      <th title="Doanh thu bình quân mỗi ngày cần đạt trong những ngày còn lại để đủ KH">Cần/ngày</th><th title="Doanh thu bình quân 7 ngày gần nhất">Đang/ngày</th><th title="Actual + số ngày còn lại × tốc độ hiện tại">Forecast</th>
+      <th class="gl mute">Plan</th><th>Actual</th><th title="Cả tháng theo tốc độ hiện tại">Forecast</th>
+      <th class="gl mute">Plan</th><th>Actual</th></tr>`;
+  c.querySelector('tbody').innerHTML = rows.map(r => r.html).join('');
+  const needT = C.k && A.R > 0 ? Math.max(0, C.k - C.ka) / A.R : null;
+  const curT  = fcVisible().reduce((t, s) => t + (plan.kpi[s.p] && plan.kpi[s.p].nmv != null ? A.S[s.p].revDay : 0), 0);
+  const datT  = C.k ? C.ka / C.k : null;
+  c.querySelector('tfoot').innerHTML = `<tr class="summary-row"><td>Tổng</td><td class="num gl">${fTr(C.k||null)}</td><td class="num">${fTr(C.a)}</td>
+    <td class="num">${datT != null ? `<span class="${datT >= tpR ? 'fc-ok' : 'fc-bad'}">${(datT * 100).toFixed(0)}%</span>` : '—'}</td>
+    <td class="num">${needT != null ? fD(needT) : '—'}</td><td class="num">${C.k ? fD(curT) : '—'}</td><td class="num">${fTr(C.f)}</td>
+    <td class="num gl">${fP(pc(C.kc, C.k))}</td><td class="num">${fP(pc(C.ac, C.a))}</td><td class="num"><b>${fP(pc(C.fc, C.f))}</b></td><td class="gl"></td><td></td><td class="gl"></td></tr>`;
+
+  // Tom tat + Diem can chu y
+  const cp1K = pc(C.kc, C.k), cp1F = pc(C.fc, C.f), fK = C.k ? C.f / C.k : null;
+  alerts.sort((a, b) => b.lv - a.lv || b.w - a.w);
+  const okList = rows.filter(r => r.lv === 0 && r.hasK).map(r => r.label), okShops = okList.length;
+  document.getElementById('fcAlerts').innerHTML = `<div class="fc-sumbar">
+      <div class="fc-kpi"><div class="t">Actual / Plan</div><div class="v ${datT == null ? '' : datT >= tpR ? 'fc-ok' : 'fc-bad'}">${datT != null ? (datT * 100).toFixed(0) + '%' : '—'}</div><div class="s">${fTr(C.ka)} / ${fTr(C.k||null)} tr · chuẩn tiến độ ${tp}%</div></div>
+      <div class="fc-kpi"><div class="t">Forecast / Plan</div><div class="v ${fK == null ? '' : fK >= 1 ? 'fc-ok' : 'fc-bad'}">${fK != null ? (fK * 100).toFixed(0) + '%' : fTr(C.f)}</div><div class="s">${fTr(C.f)} tr nếu giữ tốc độ hiện tại</div></div>
+      <div class="fc-kpi"><div class="t">%CP1 Forecast</div><div class="v ${cp1F == null || cp1K == null ? '' : cp1F >= cp1K ? 'fc-ok' : 'fc-bad'}">${fP(cp1F)}</div><div class="s">Plan ${fP(cp1K)} · Actual ${fP(pc(C.ac, C.a))}</div></div>
+      <div class="fc-kpi"><div class="t">Cần / ngày còn lại</div><div class="v">${needT != null ? fD(needT) + ' tr' : '—'}</div><div class="s">đang chạy ${C.k ? fD(curT) : '—'} tr/ngày (TB 7 ngày)</div></div>
+    </div>
+    ${alerts.length ? alerts.map(a => `<div class="fc-alert ${a.lv === 2 ? '' : 'a'}">${a.lv === 2 ? '🔴' : '🟠'} ${a.html}</div>`).join('') : ''}
+    ${okShops ? `<div class="fc-alert g">🟢 ${okShops} shop đúng tiến độ: ${okList.join(', ')}</div>` : ''}`;
 }
 
 // ---- Dan bang KPI tu Excel ----
