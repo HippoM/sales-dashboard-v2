@@ -6,7 +6,6 @@
 <title>Sales Dashboard — GM Tracker</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -73,7 +72,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:16px}
 .metrics.metrics-2{margin-bottom:22px}
 /* Dong 2: 7 o, 2 o % (CP0 %, CP1 %) hep hon */
-@media (min-width:1101px){.metrics.metrics-2{grid-template-columns:1fr 1fr .62fr 1fr 1fr 1fr .62fr;gap:14px}.metrics.metrics-2 .metric{padding:16px 16px}}
+@media (min-width:1101px){.metrics.metrics-2{grid-template-columns:.95fr 1fr .62fr 1.18fr 1.1fr .95fr .62fr;gap:14px}.metrics.metrics-2 .metric{padding:16px 16px}}
 @media (min-width:1101px) and (max-width:1299px){.metrics.metrics-2 .metric .val{font-size:19px}}
 @media (max-width:1100px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:600px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
@@ -81,7 +80,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .metric .lbl{font-size:11px;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;font-weight:500}
 .metric .val{font-size:22px;font-weight:600;line-height:1.1}
 .val.green{color:var(--green)}.val.blue{color:var(--blue)}.val.red{color:var(--red)}
-.metric .cmp{font-size:11px;margin-top:4px;display:flex;align-items:center;gap:3px;color:var(--text3)}
+.metric .cmp>span{white-space:nowrap}
+.metric .cmp{font-size:11px;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:0 3px;color:var(--text3)}
 .cmp .cmp-up{color:#1D9E75}.cmp .cmp-dn{color:#E24B4A}.cmp .cmp-neu{color:var(--text3)}
 .card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:14px}
 .card-title{font-size:13px;font-weight:500;color:var(--text2);margin-bottom:16px}
@@ -97,6 +97,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .badge.high{background:#EAF3DE;color:#27500A}
 .badge.mid{background:#FAEEDA;color:#633806}
 .badge.low,.badge.neg{background:#FCEBEB;color:#791F1F}
+/* CP0% so voi trung binh shop */
+.badge.cp-hi{background:#DDF0CF;color:#27500A}
+.badge.cp-mid{background:#FFF0B3;color:#6B5200}
+.badge.cp-lo{background:#FBDDDD;color:#791F1F}
+.cp0-legend{font-size:11.5px;color:var(--text2);margin:-4px 0 12px;line-height:1.9}
+.metric .val .pct{font-size:.6em;color:var(--text2);white-space:nowrap}
 .summary-row td{font-weight:600;border-top:1.5px solid var(--border2);border-bottom:none;background:var(--surface2)}
 .search-wrap{position:relative}
 .search-wrap input{padding:7px 10px 7px 32px;border:0.5px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-size:13px;width:200px}
@@ -122,6 +128,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .ads-grid tr.rev-row input{font-size:11px;padding:3px 8px;background:transparent}
 .ads-grid tr.rev-row input:disabled{border-color:transparent;opacity:.35}
 .ads-grid tr.rev-row td:first-child{font-size:11px;color:var(--text3);padding-left:16px}
+.ads-roas{line-height:1.5;font-size:11.5px;color:var(--text2)}
+.ads-roas b{color:var(--text);font-weight:600}
+.ads-roas small{font-size:10px;color:var(--text3)}
 .ads-grid input.future{color:var(--blue);background:rgba(55,138,221,0.08);border-color:rgba(55,138,221,0.35)}
 .ads-grid td.tot{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:12px}
 .ads-legend{display:flex;gap:14px;font-size:11px;color:var(--text3);margin:-4px 0 12px;flex-wrap:wrap}
@@ -208,18 +217,18 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <div class="filter-group">
       <label>Khoảng thời gian</label>
       <div class="date-range">
-        <input type="date" id="dateFrom" onchange="applyFilters()">
+        <input type="date" id="dateFrom" onchange="onDateInput()">
         <span>→</span>
-        <input type="date" id="dateTo" onchange="applyFilters()">
+        <input type="date" id="dateTo" onchange="onDateInput()">
       </div>
     </div>
     <div class="filter-group">
       <label>Nhanh</label>
-      <div class="quick-btns">
-        <button class="quick-btn" onclick="setRange('7',this)">7N</button>
-        <button class="quick-btn active" onclick="setRange('mtd',this)">Tháng này</button>
-        <button class="quick-btn" onclick="setRange('30',this)">30N</button>
-        <button class="quick-btn" onclick="setRange('all',this)">Tất cả</button>
+      <div class="quick-btns" id="rangeBtns">
+        <button class="quick-btn" data-r="7" onclick="setRange('7',this)">7N</button>
+        <button class="quick-btn active" data-r="mtd" onclick="setRange('mtd',this)">Tháng này</button>
+        <button class="quick-btn" data-r="30" onclick="setRange('30',this)">30N</button>
+        <button class="quick-btn" data-r="all" onclick="setRange('all',this)">Tất cả</button>
       </div>
     </div>
     <div class="filter-group" style="display:none">
@@ -271,8 +280,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="metric"><div class="lbl">Phí sàn</div><div class="val" id="m-fee">—</div><div class="cmp" id="cmp-fee"></div></div>
   <div class="metric" title="CP0 = Doanh thu − Giá vốn − Phí sàn"><div class="lbl" style="white-space:nowrap">CP0 <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">= DT − GV − Phí sàn</span></div><div class="val green" id="m-cp0">—</div><div class="cmp" id="cmp-cp0"></div></div>
   <div class="metric" title="CP0% = CP0 / Doanh thu"><div class="lbl">CP0 %</div><div class="val green" id="m-cp0pct">—</div><div class="cmp" id="cmp-cp0pct"></div></div>
-  <div class="metric" title="Chi phí Ads đã gồm VAT, nhập ở tab Ads &amp; Forecast"><div class="lbl">Ads <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">gồm VAT</span></div><div class="val" id="m-ads">—</div><div class="cmp" id="cmp-ads"></div><div class="note" id="note-ads"></div></div>
-  <div class="metric" title="Hoa hồng Affiliate (Shopee AMS + TikTok Hoa hồng liên kết), không cộng VAT"><div class="lbl">AMS <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">không VAT</span></div><div class="val" id="m-ams">—</div><div class="cmp" id="cmp-ams"></div></div>
+  <div class="metric" title="Chi phí Ads đã gồm VAT, nhập ở tab Ads &amp; Forecast. Số trong ngoặc = Ads / Doanh thu"><div class="lbl">Ads <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">gồm VAT</span></div><div class="val" id="m-ads">—</div><div class="cmp" id="cmp-ads"></div><div class="note" id="note-ads"></div></div>
+  <div class="metric" title="Hoa hồng Affiliate (Shopee AMS + TikTok Hoa hồng liên kết), không cộng VAT. Số trong ngoặc = AMS / Doanh thu"><div class="lbl">AMS <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">không VAT</span></div><div class="val" id="m-ams">—</div><div class="cmp" id="cmp-ams"></div></div>
   <div class="metric" title="CP1 = CP0 − Ads − AMS"><div class="lbl" style="white-space:nowrap">CP1 <span style="text-transform:none;letter-spacing:0;font-weight:400;font-size:10px;color:var(--text3)">= CP0 − Ads − AMS</span></div><div class="val green" id="m-cp1">—</div><div class="cmp" id="cmp-cp1"></div></div>
   <div class="metric" title="CP1% = CP1 / Doanh thu"><div class="lbl">CP1 %</div><div class="val green" id="m-cp1pct">—</div><div class="cmp" id="cmp-cp1pct"></div></div>
 </div>
@@ -303,6 +312,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <div class="card-title" style="margin:0">Chi tiết theo ngày</div>
       <button class="btn" onclick="exportCSV('day')">↓ Export CSV</button>
     </div>
+    <div class="cp0-legend"></div>
     <div class="tbl-wrap">
       <table id="dayTable">
         <thead><tr>
@@ -345,6 +355,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
         <button class="btn" onclick="exportCSV('sku')">↓ Export Chi tiết</button>
       </div>
     </div>
+    <div class="cp0-legend"></div>
     <div class="tbl-wrap">
       <table id="skuTable" style="table-layout:fixed;width:100%">
         <thead><tr>
@@ -390,6 +401,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <div class="card-title" style="margin:0">Chi tiết theo Category</div>
       <button class="btn" onclick="exportCategory()" title="Sheet 1: bảng Category đang xem. Sheet 2: mapping từng SKU với Large / Medium / Small">↓ Export</button>
     </div>
+    <div class="cp0-legend"></div>
     <div class="tbl-wrap">
       <table id="catTable">
         <thead><tr>
@@ -424,7 +436,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <div class="hint" style="margin:-4px 0 10px">
       Mỗi shop 2 dòng. <b>Chi phí</b>: số <b>chưa VAT</b> đúng như sàn hiển thị (Shopee: "Chi phí Dịch vụ Hiển thị" của ngày đó), dashboard tự nhân hệ số VAT: <span class="ads-vat-txt"></span>.
       <b>↳ Doanh số Ads</b>: ô "Doanh Số" sàn báo cho quảng cáo của ngày đó (chạy nhiều loại như Sản phẩm / Shop+ / Livestream thì cộng lại), chỉ nhập cho ngày đã qua.
-      ROAS = Doanh số Ads ÷ Chi phí chưa VAT, chỉ tính những ngày đã nhập doanh số.
+      <b>GMV ROAS</b> = Doanh số Ads ÷ Chi phí chưa VAT, chỉ tính những ngày đã nhập doanh số.
+      <b>NMV ROAS</b> = Doanh thu thực tế của shop trên dash ÷ Chi phí Ads gồm VAT, cả hai tính từ đầu tháng đến ngày cuối cùng đã nhập chi phí.
     </div>
     <div class="ads-legend">
       <span class="lg-past">Ngày đã qua = chi phí thực tế (tính vào Ads, CP1)</span>
@@ -493,7 +506,7 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 // ── STATE ─────────────────────────────────────────────────────
 let allData = [], filteredData = [];
 let gmChart, revChart, skuChart, catChart;
-let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:-1}, cat:{key:'revenue',dir:1}};
+let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:1}, cat:{key:'revenue',dir:1}};
 let activePlatforms = new Set(['T2C Mall','K2C Mall','TikTok','Sỉ','Toky Shopee','Toky TikTok','Elmich Shopee','Elmich TikTok','Top Value']);
 let activeBrands = new Set(['LocknLock','Elmich','Tactflow','Tefal','']);
 let configVisible = false;   // mac dinh an vung cai dat Supabase, bam ⚙️ tren topbar de mo
@@ -577,7 +590,7 @@ const adsVatTxt = () => ADS_VAT.shopee === ADS_VAT.tiktok
   : `Shopee × ${String(ADS_VAT.shopee).replace('.', ',')} · TikTok × ${String(ADS_VAT.tiktok).replace('.', ',')}`;
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.ads-vat-txt').forEach(e => e.textContent = adsVatTxt());
-  const m = document.getElementById('m-ads'); if (m) m.parentElement.title = `Chi phí Ads đã gồm VAT (${adsVatTxt()}), nhập ở tab Ads & Forecast`;
+  const m = document.getElementById('m-ads'); if (m) m.parentElement.title = `Chi phí Ads đã gồm VAT (${adsVatTxt()}), nhập ở tab Ads & Forecast. Số trong ngoặc = Ads / Doanh thu`;
 });
 const ADS_PLATFORMS = [
   {p:'T2C Mall',      label:'Shopee T2C'},
@@ -687,17 +700,32 @@ function onAdsInput(el) {
   updateAdsTotals();
 }
 
+// Doanh thu thuc te (NMV) cua 1 shop tu dau thang den het ngay `to`, khong phu thuoc bo loc tren dash
+function shopRevTo(p, month, to) {
+  const x = (yrAgg()[month] || {})[p];
+  if (!x) return 0;
+  return Object.keys(x.byDay).reduce((t, d) => d <= to ? t + x.byDay[d] : t, 0);
+}
+// 2 dong ROAS: GMV = Doanh so Ads / Ads chua VAT; NMV = Doanh thu thuc te / Ads gom VAT
+function roasHtml(gmv, nmv, to) {
+  const lines = [];
+  if (gmv) lines.push(`GMV ROAS <b>${gmv.toFixed(2)}</b>`);
+  if (nmv) lines.push(`<span title="Doanh thu và Ads (gồm VAT) tính từ đầu tháng đến hết ngày nhập chi phí gần nhất">NMV ROAS <b>${nmv.toFixed(2)}</b>${to ? `<br><small>đến ${to.slice(8)}/${to.slice(5,7)}</small>` : ''}</span>`);
+  return lines.length ? `<div class="ads-roas">${lines.join('<br>')}</div>` : '';
+}
+
 function updateAdsTotals() {
   const inputs = [...document.querySelectorAll('#adsGrid input')];
   if (!inputs.length) return;
   const today = todayStr();
   const act = {}, fc = {}, vat = {}, byDay = {}, rAct = {}, rCost = {};
   ADS_PLATFORMS.forEach(a => { act[a.p] = 0; fc[a.p] = 0; vat[a.p] = 0; rAct[a.p] = 0; rCost[a.p] = 0; });
-  const costOf = {};
+  const costOf = {}, lastAds = {};   // lastAds[shop] = ngay cuoi cung (da qua) co chi phi Ads
   inputs.forEach(i => {
     const v = parseMoney(i.value), p = i.dataset.p, d = i.dataset.date;
     if (i.dataset.kind === 'rev') return;
     costOf[`${d}|${p}`] = v;
+    if (v && d < today && (!lastAds[p] || d > lastAds[p])) lastAds[p] = d;
     (d < today ? act : fc)[p] += v; vat[p] += v * adsVat(p);
     byDay[d] = (byDay[d] || 0) + v * adsVat(p);
   });
@@ -707,6 +735,7 @@ function updateAdsTotals() {
     const v = parseMoney(i.value); if (!v) return;
     rAct[i.dataset.p] += v; rCost[i.dataset.p] += costOf[`${i.dataset.date}|${i.dataset.p}`] || 0;
   });
+  let sumNmv = 0, sumAdsVat = 0;
   // Canh bao: > 3 lan trung vi cac ngay co chi phi cua cung shop
   ADS_PLATFORMS.forEach((a, r) => {
     [2*r, 2*r+1].forEach(rr => {   // hang chi phi va hang doanh so
@@ -719,13 +748,18 @@ function updateAdsTotals() {
     document.querySelector(`#adsGrid [data-fc="${a.p}"]`).innerHTML  = fc[a.p] ? `<span style="color:var(--blue)">${fmtVND(fc[a.p])}</span>` : '';
     document.querySelector(`#adsGrid [data-vat="${a.p}"]`).innerHTML = vat[a.p] ? `<strong>${fmtVND(vat[a.p])}</strong>` : '';
     document.querySelector(`#adsGrid [data-ract="${a.p}"]`).textContent = rAct[a.p] ? fmtVND(rAct[a.p]) : '';
-    document.querySelector(`#adsGrid [data-roas="${a.p}"]`).innerHTML = rAct[a.p] && rCost[a.p] ? `<span style="color:var(--text2)">ROAS ${(rAct[a.p] / rCost[a.p]).toFixed(2)}</span>` : '';
+const nmv = lastAds[a.p] ? shopRevTo(a.p, adsMonthShown, lastAds[a.p]) : 0, av = act[a.p] * adsVat(a.p);
+    if (nmv && av) { sumNmv += nmv; sumAdsVat += av; }
+    document.querySelector(`#adsGrid [data-roas="${a.p}"]`).innerHTML =
+      roasHtml(rAct[a.p] && rCost[a.p] ? rAct[a.p] / rCost[a.p] : 0, nmv && av ? nmv / av : 0, lastAds[a.p]);
   });
   const dayKeys = [...document.querySelectorAll('#adsGrid thead th[data-ds]')].map(th => th.dataset.ds);
+  const sumOf = o => Object.values(o).reduce((t,v)=>t+v,0);
+  const totRoas = roasHtml(sumOf(rCost) ? sumOf(rAct) / sumOf(rCost) : 0, sumAdsVat ? sumNmv / sumAdsVat : 0, '');
   const tAct = Object.values(act).reduce((s,v)=>s+v,0), tFc = Object.values(fc).reduce((s,v)=>s+v,0), tVat = Object.values(vat).reduce((s,v)=>s+v,0);
   document.querySelector('#adsGrid tfoot').innerHTML = `<tr class="summary-row"><td>Tổng ngày (gồm VAT)</td>${dayKeys.map(d =>
       `<td class="tot" style="${d>=today?'color:var(--blue)':''}">${byDay[d] ? fmtVND(byDay[d]) : ''}</td>`).join('')}
-    <td class="tot">${fmtVND(tAct)}</td><td class="tot" style="color:var(--blue)">${fmtVND(tFc)}</td><td class="tot"><strong>${fmtVND(tVat)}</strong></td></tr>`;
+    <td class="tot">${fmtVND(tAct)}</td><td class="tot" style="color:var(--blue)">${fmtVND(tFc)}</td><td class="tot"><strong>${fmtVND(tVat)}</strong>${totRoas}</td></tr>`;
   renderAdsChart(dayKeys, inputs, today);
 }
 
@@ -1423,26 +1457,40 @@ function getCachedMonthMem(ym) {
   return _memCache[ym] || null;
 }
 
+const LOAD_THREADS = 6;   // so luong tai song song
 async function fetchMonth(ym) {
-  // Fetch tat ca don trong thang ym (YYYY-MM)
+  // Tai don cua thang ym (YYYY-MM) theo tung ngay, nhieu ngay cung luc (Supabase gioi han 1000 rows/request)
   const [y, m] = ym.split('-').map(Number);
-  const dateFrom = `${ym}-01`;
-  const dateTo   = m === 12 ? `${y+1}-01-01` : `${y}-${String(m+1).padStart(2,'0')}-01`;
-  const BATCH = 1000;  // Supabase gioi han 1000 rows/request
-  let offset = 0, rows = [], hasMore = true;
-  while (hasMore) {
-    const url = `${sbUrl()}/rest/v1/orders?select=order_id,order_date,platform,sku,product_name,qty,revenue,cogs,gross_profit,gm_pct,cogs_with_gift,gross_profit_with_gift,gm_pct_with_gift,status,brand,platform_fee,ams&order=order_date.asc,id.asc&order_date=gte.${dateFrom}&order_date=lt.${dateTo}&offset=${offset}&limit=${BATCH}`;
-    const res = await fetch(url, {
-      headers: { 'apikey': sbKey(), 'Authorization': `Bearer ${sbKey()}`,
-        'Prefer': 'count=none' }
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const batch = await res.json();
-    rows = rows.concat(batch);
-    if (batch.length < BATCH) hasMore = false;
-    else offset += BATCH;
-  }
-  return rows;
+  const nDays = new Date(y, m, 0).getDate();
+  const BATCH = 1000;
+  const COLS = 'order_id,order_date,platform,sku,product_name,qty,revenue,cogs,gross_profit,gm_pct,cogs_with_gift,gross_profit_with_gift,gm_pct_with_gift,status,brand,platform_fee,ams';
+  const getPage = async (day, offset) => {
+    const url = `${sbUrl()}/rest/v1/orders?select=${COLS}&order_date=eq.${day}&order=id.asc&offset=${offset}&limit=${BATCH}`;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetch(url, {headers: {'apikey': sbKey(), 'Authorization': `Bearer ${sbKey()}`, 'Prefer': 'count=none'}});
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch(e) {
+        if (attempt >= 3) throw e;   // thu lai toi da 3 lan, van loi thi bao loi chu khong hien so thieu
+        await new Promise(r => setTimeout(r, 600 * attempt));
+      }
+    }
+  };
+  const byDay = Array.from({length: nDays}, () => []);
+  let next = 0;
+  const worker = async () => {
+    while (next < nDays) {
+      const i = next++, day = `${ym}-${String(i+1).padStart(2,'0')}`;
+      for (let offset = 0; ; offset += BATCH) {
+        const batch = await getPage(day, offset);
+        byDay[i].push(...batch);
+        if (batch.length < BATCH) break;
+      }
+    }
+  };
+  await Promise.all(Array.from({length: LOAD_THREADS}, worker));
+  return byDay.flat();
 }
 
 function parseRows(rows) {
@@ -1540,8 +1588,9 @@ async function loadData() {
     }
 
     allData = parseRows(allRows);
-    setDateRange();
-    applyFilters();
+    // Giu nguyen khoang thoi gian dang xem khi bam Refresh; lan dau mo trang = Thang nay
+    if (rangeMode) setRange(rangeMode, document.querySelector(`#rangeBtns [data-r="${rangeMode}"]`));
+    else applyFilters();
     setStatus(`✅ ${new Date().toLocaleTimeString('vi-VN')} — ${countOrders(allData).toLocaleString()} đơn`, 'success');
   } catch(e) {
     setStatus(`❌ ${e.message}`, 'error');
@@ -1565,15 +1614,17 @@ const fmtPct  = v => (v*100).toFixed(2)+'%';
 const gmClass = g => g>=0.4?'high':g>=0.3?'mid':g>=0?'low':'neg';
 
 // ── FILTERS ───────────────────────────────────────────────────
-function setDateRange() {
-  const dates = allData.map(r=>r.order_date).filter(Boolean).sort((a,b)=>a-b);
-  if (!dates.length) return;
-  document.getElementById('dateFrom').value = dateStr(dates[0]);
-  document.getElementById('dateTo').value   = dateStr(dates[dates.length-1]);
+// Nut nhanh dang chon ('7' | 'mtd' | '30' | 'all'); null = nguoi dung tu chon ngay. Mac dinh: Thang nay
+let rangeMode = 'mtd';
+function onDateInput() {
+  rangeMode = null;
+  document.querySelectorAll('#rangeBtns .quick-btn').forEach(b=>b.classList.remove('active'));
+  applyFilters();
 }
 
 function setRange(t, el) {
-  document.querySelectorAll('.quick-btn').forEach(b=>b.classList.remove('active'));
+  rangeMode = t;
+  document.querySelectorAll('#rangeBtns .quick-btn').forEach(b=>b.classList.remove('active'));
   if(el) el.classList.add('active');
   const dates = allData.map(r=>r.order_date).filter(Boolean).sort((a,b)=>a-b);
   const last  = dates[dates.length-1] || new Date();
@@ -1611,20 +1662,21 @@ function toggleBrand(name, el) {
   applyFilters();
 }
 
-// Tinh giai doan cung ky thang truoc tuong ung voi khoang thoi gian hien tai
+// Lui 1 ngay ve n thang truoc, giu nguyen ngay; thang do it ngay hon thi lay ngay cuoi thang (31/3 -> 28/2)
+function shiftMonths(d, n) {
+  const last = new Date(d.getFullYear(), d.getMonth() - n + 1, 0);
+  return new Date(last.getFullYear(), last.getMonth(), Math.min(d.getDate(), last.getDate()));
+}
+// Ky truoc = cung cac ngay do, lui so thang it nhat de khong chong len ky dang xem
+// (trong 1 thang: lui 1 thang; 01/10-25/12: lui 3 thang -> 01/07-25/09)
 function getPrevPeriod(fromStr, toStr) {
   const from = new Date(fromStr + 'T00:00:00');
-  const to   = new Date(toStr   + 'T23:59:59');
-  // Lay cung ngay nhung thang truoc
-  const pFrom = new Date(from); pFrom.setMonth(pFrom.getMonth() - 1);
-  const pTo   = new Date(to);   pTo.setMonth(pTo.getMonth() - 1);
-  // Xu ly truong hop thang truoc it ngay hon (vi du 31/3 -> 28/2)
-  // setMonth tu dong adjust nen pTo co the bi nhay sang thang toi; gioi han lai
-  const maxDayPrev = new Date(pFrom.getFullYear(), pFrom.getMonth()+1, 0).getDate();
-  if (pTo.getMonth() !== pFrom.getMonth()) {
-    pTo.setDate(0); // lui ve cuoi thang
-  }
-  return { pFrom, pTo };
+  const to   = new Date(toStr   + 'T00:00:00');
+  let n = 1;
+  while (n < 120 && shiftMonths(to, n) >= from) n++;
+  const pFrom = shiftMonths(from, n), pTo = shiftMonths(to, n);
+  pTo.setHours(23, 59, 59);
+  return { pFrom, pTo, n };
 }
 
 function applyFilters() {
@@ -1637,12 +1689,17 @@ function applyFilters() {
   );
 
   // Tinh du lieu cung ky thang truoc
-  const { pFrom, pTo } = getPrevPeriod(fromStr, toStr);
-  window._prevFilteredData = allData.filter(r =>
+  const { pFrom, pTo, n } = getPrevPeriod(fromStr, toStr);
+  // Database khong co du du lieu cho ky truoc -> khong so sanh (hien dau —) thay vi ra % sai
+  const firstDate = allData.reduce((m, r) => !m || r.order_date < m ? r.order_date : m, null);
+  const hasPrev = !!firstDate && pFrom >= firstDate;
+  window._prevMonths = n;
+  window._prevFilteredData = !hasPrev ? [] : allData.filter(r =>
     r.order_date >= pFrom && r.order_date <= pTo && activePlatforms.has(r.platform) && activeBrands.has(r.brand)
   );
-  window._prevFromStr = dateStr(pFrom);
-  window._prevToStr   = dateStr(pTo);
+  window._prevFromStr = hasPrev ? dateStr(pFrom) : '';
+  window._prevToStr   = hasPrev ? dateStr(pTo)   : '';
+  calcCp0Avg(from, to);
 
   renderAll();
 }
@@ -1652,7 +1709,7 @@ function renderAll() {
   renderMetrics(); renderGMChart(); renderRevChart();
   renderDayTable(); renderSKUChart(); renderSKUTable();
   renderCatChart(); renderCatTable();
-  if (document.getElementById('page-ads').classList.contains('active')) renderForecast();
+  if (document.getElementById('page-ads').classList.contains('active')) { updateAdsTotals(); renderForecast(); }
 }
 
 function chgBadge(chg, hasPrev) {
@@ -1664,14 +1721,56 @@ function chgBadge(chg, hasPrev) {
 
 function cmpHtml(cur, prev, isPct) {
   if (!prev || prev === 0) return '<span class="cmp-neu">—</span>';
-  const pct = (cur - prev) / Math.abs(prev);
-  const sign = pct >= 0 ? '+' : '';
-  const cls  = pct > 0.005 ? 'cmp-up' : pct < -0.005 ? 'cmp-dn' : 'cmp-neu';
-  const label = isPct
-    ? `${sign}${(pct*100).toFixed(1)} pp`
-    : `${sign}${(pct*100).toFixed(1)}%`;
+  // Chi so % (GM, CP0%, CP1%): chenh lech tinh bang diem phan tram (pp), khong phai % tang/giam
+  const chg = isPct ? cur - prev : (cur - prev) / Math.abs(prev);
+  const eps = isPct ? 0.0005 : 0.005;
+  const sign = chg >= 0 ? '+' : '';
+  const cls  = chg > eps ? 'cmp-up' : chg < -eps ? 'cmp-dn' : 'cmp-neu';
+  const label = isPct ? `${sign}${(chg*100).toFixed(2)} pp` : `${sign}${(chg*100).toFixed(1)}%`;
   const prevLabel = isPct ? `${fmtPct(prev)}` : `${fmtVND(prev)}`;
-  return `<span class="${cls}">${pct>=0?'▲':'▼'} ${label}</span><span style="color:var(--text3)"> (T.trước: ${prevLabel})</span>`;
+  return `<span class="${cls}">${chg>=0?'▲':'▼'} ${label}</span><span style="color:var(--text3)"> (${window._prevMonths > 1 ? 'Kỳ trước' : 'T.trước'}: ${prevLabel})</span>`;
+}
+
+// ── MAU CP0%: so voi CP0% trung binh cua shop trong khoang thoi gian dang xem ──
+// Trung binh shop = tong CP0 / tong doanh thu cua CA shop (khong phu thuoc bo loc Brand).
+// Lech trong khoang +/- CP0_NEAR = "gan bang" -> vang. Sua so nay neu muon noi rong / thu hep.
+const CP0_NEAR = 0.01;   // 0.01 = 1 diem %
+let cp0Avg = {}, shopRev = 0;   // cp0Avg[platform] = {rev, cp0, pct}; shopRev = DT ca cac shop dang chon
+function calcCp0Avg(from, to) {
+  cp0Avg = {}; shopRev = 0;
+  allData.forEach(r => {
+    if (r.order_date < from || r.order_date > to || !activePlatforms.has(r.platform)) return;
+    const x = cp0Avg[r.platform] = cp0Avg[r.platform] || {rev:0, cp0:0};
+    x.rev += r.revenue; x.cp0 += r.revenue - r.cogs - r.platform_fee;
+    shopRev += r.revenue;
+  });
+  Object.values(cp0Avg).forEach(x => x.pct = x.rev > 0 ? x.cp0 / x.rev : null);
+  renderCp0Legend();
+}
+// Moc so sanh cua 1 dong: 1 shop -> TB shop do; nhieu shop -> TB cac shop theo ty trong DT cua dong do
+function cp0Bench(revBy) {
+  let w = 0, t = 0;
+  for (const p in revBy) {
+    const a = cp0Avg[p];
+    if (!a || a.pct == null || revBy[p] <= 0) continue;
+    w += revBy[p]; t += revBy[p] * a.pct;
+  }
+  return w > 0 ? t / w : null;
+}
+function cp0Badge(pct, revBy) {
+  const b = cp0Bench(revBy);
+  if (b == null) return `<span class="badge">${fmtPct(pct)}</span>`;
+  const d = pct - b, cls = Math.abs(d) <= CP0_NEAR + 1e-9 ? 'cp-mid' : d > 0 ? 'cp-hi' : 'cp-lo';
+  return `<span class="badge ${cls}" title="TB shop: ${fmtPct(b)} · chênh ${d>=0?'+':''}${(d*100).toFixed(2)} điểm %">${fmtPct(pct)}</span>`;
+}
+function renderCp0Legend() {
+  const ps = [...activePlatforms].filter(p => cp0Avg[p] && cp0Avg[p].pct != null);
+  const near = +(CP0_NEAR*100).toFixed(2);
+  const name = p => (FC_SHOPS.find(s => s.p === p) || {label:p}).label;
+  document.querySelectorAll('.cp0-legend').forEach(e => e.innerHTML = !ps.length ? '' :
+    `Màu CP0% so với trung bình shop: <span class="badge cp-hi">cao hơn</span> <span class="badge cp-mid">gần bằng (±${near} điểm %)</span> <span class="badge cp-lo">thấp hơn</span><br>` +
+    `CP0% trung bình: ${ps.map(p => `${name(p)} <b>${fmtPct(cp0Avg[p].pct)}</b>`).join(' · ')}` +
+    (ps.length > 1 ? '<br>Dòng gồm nhiều shop được so với trung bình các shop đó, tính theo tỷ trọng doanh thu của dòng.' : ''));
 }
 
 function renderMetrics() {
@@ -1693,8 +1792,6 @@ function renderMetrics() {
   const fromStr=document.getElementById('dateFrom').value, toStr=document.getElementById('dateTo').value;
   const ads=adsTotal(fromStr,toStr), ams=metricsData.reduce((s,r)=>s+r.ams,0);
   const cp1=cp0-ads-ams, cp1pct=rev>0?cp1/rev:0;
-  document.getElementById('m-ads').textContent = fmtVND(ads);
-  document.getElementById('m-ams').textContent = fmtVND(ams);
   document.getElementById('m-cp1').textContent = fmtVND(cp1);
   document.getElementById('m-cp1').className   = 'val '+(cp1>=0?'green':'red');
   const cp1pctEl = document.getElementById('m-cp1pct');
@@ -1702,7 +1799,11 @@ function renderMetrics() {
   cp1pctEl.className   = 'val '+(cp1pct>=0?'green':'red');
   // Ads chi co theo shop: khi dang loc brand thi Ads van la cua ca shop
   const allBrandsOn = ['LocknLock','Elmich','Tactflow','Tefal',''].every(b=>activeBrands.has(b));
-  document.getElementById('note-ads').textContent = allBrandsOn ? '' : 'Ads của cả shop, chưa tách theo brand';
+  document.getElementById('note-ads').textContent = allBrandsOn ? '' : 'Ads của cả shop, chưa tách theo brand; % tính trên DT cả shop';
+  // Ty le tren doanh thu. Ads la so cua ca shop -> khi loc brand thi chia cho DT ca shop
+  const withPct = (v, base) => `${fmtVND(v)}${base>0 ? ` <span class="pct">(${fmtPct(v/base)})</span>` : ''}`;
+  document.getElementById('m-ads').innerHTML = withPct(ads, allBrandsOn ? rev : shopRev);
+  document.getElementById('m-ams').innerHTML = withPct(ams, rev);
 
   document.getElementById('m-rev').textContent    = fmtVND(rev);
   document.getElementById('m-cogs').textContent   = fmtVND(cogs);
@@ -1755,17 +1856,23 @@ function renderMetrics() {
 function orderKey(r) { return r.platform + '|' + r.order_id; }
 function countOrders(data) { return new Set(data.map(orderKey)).size; }
 
+// Ten cac shop co don, theo thu tu bo loc
+function shopNames(ps) {
+  return FC_SHOPS.filter(s => ps.includes(s.p)).map(s => s.label).join(' + ') || ps.join(' + ');
+}
+
 function groupByDay(data) {
   const map={};
   data.forEach(r=>{
     const k=dateStr(r.order_date);
-    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs:0,profit:0,fee:0,ams:0,orderSet:new Set()};
+    if(!map[k]) map[k]={date:k,revBy:{},revenue:0,cogs:0,profit:0,fee:0,ams:0,orderSet:new Set()};
+    map[k].revBy[r.platform]=(map[k].revBy[r.platform]||0)+r.revenue;
     map[k].revenue+=r.revenue; map[k].cogs+=r.cogs;
     map[k].profit+=r.revenue-r.cogs; map[k].fee+=r.platform_fee; map[k].ams+=r.ams; map[k].orderSet.add(orderKey(r));
   });
   return Object.values(map).map(({orderSet,...d})=>{
     const cp0=d.profit-d.fee, ads=adsTotal(d.date,d.date), cp1=cp0-ads-d.ams;
-    return {...d,orders:orderSet.size,cp0,cp0pct:d.revenue>0?cp0/d.revenue:0,
+    return {...d,platform:shopNames(Object.keys(d.revBy)),orders:orderSet.size,cp0,cp0pct:d.revenue>0?cp0/d.revenue:0,
             ads,cp1,cp1pct:d.revenue>0?cp1/d.revenue:0};
   })
     .sort((a,b)=>a.date.localeCompare(b.date));
@@ -1776,13 +1883,13 @@ function groupByDayBoth(data) {
   const map={};
   data.forEach(r=>{
     const k=dateStr(r.order_date);
-    if(!map[k]) map[k]={date:k,platform:r.platform,revenue:0,cogs_ng:0,profit_ng:0,cogs_wg:0,profit_wg:0,orderSet:new Set()};
-    map[k].revenue+=r.revenue;
+    if(!map[k]) map[k]={date:k,platforms:new Set(),revenue:0,cogs_ng:0,profit_ng:0,cogs_wg:0,profit_wg:0,orderSet:new Set()};
+    map[k].platforms.add(r.platform); map[k].revenue+=r.revenue;
     map[k].cogs_ng+=r.cogs_ng; map[k].profit_ng+=r.revenue-r.cogs_ng;
     map[k].cogs_wg+=r.cogs_wg; map[k].profit_wg+=r.revenue-r.cogs_wg;
     map[k].orderSet.add(orderKey(r));
   });
-  return Object.values(map).map(({orderSet,...d})=>({...d,orders:orderSet.size}))
+  return Object.values(map).map(({orderSet,platforms,...d})=>({...d,platform:shopNames([...platforms]),orders:orderSet.size}))
     .sort((a,b)=>a.date.localeCompare(b.date));
 }
 
@@ -1835,6 +1942,11 @@ function renderRevChart() {
     borderWidth: 0,
     stack: 'revenue',
   }));
+  // Gia von tong cua cac shop: ve duong rieng, khong cong don vao cot
+  const cogsData = dates.map(d => platforms.reduce((t,p)=>t+((platformMap[p][d]||{cogs:0}).cogs),0));
+  revDatasets.push({type:'line', label:'Giá vốn', data:cogsData, stack:'cogs', order:-1,
+    borderColor: isDark?'#e8e6de':'#3a3a36', backgroundColor: isDark?'#e8e6de':'#3a3a36',
+    borderWidth:2, pointRadius: dates.length>60?0:2, tension:0.25});
 
   if(revChart) revChart.destroy();
   revChart = new Chart(document.getElementById('revChart'), {
@@ -1856,7 +1968,7 @@ function renderRevChart() {
               return ` ${label}: ${v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v}`;
             },
             footer: items => {
-              const total = items.reduce((s,i)=>s+i.raw,0);
+              const total = items.filter(i=>i.dataset.stack==='revenue').reduce((s,i)=>s+i.raw,0);
               return `Tổng DT: ${total>=1e6?(total/1e6).toFixed(1)+'M':total>=1e3?(total/1e3).toFixed(0)+'K':total}`;
             }
           }
@@ -1880,11 +1992,11 @@ function renderDayTable() {
   days.sort((a,b)=>{const av=a[key],bv=b[key];return dir*(typeof av==='string'?av.localeCompare(bv):bv-av);});
   document.querySelector('#dayTable tbody').innerHTML=days.map(d=>{
     const gm=d.revenue>0?d.profit/d.revenue:0;
-    return `<tr><td>${d.date}</td><td style="font-size:11px;color:var(--text2)">${d.platform||'—'}</td>
+    return `<tr><td>${d.date}</td><td style="font-size:11px;color:var(--text2)" title="${d.platform}">${Object.keys(d.revBy).length>2?Object.keys(d.revBy).length+' shop':d.platform||'—'}</td>
     <td class="num">${fmtVND(d.revenue)}</td><td class="num">${fmtVND(d.cogs)}</td>
     <td class="num">${fmtVND(d.profit)}</td>
     <td class="num"><span class="badge ${gmClass(gm)}">${fmtPct(gm)}</span></td>
-    <td class="num"><span class="badge ${gmClass(d.cp0pct)}">${fmtPct(d.cp0pct)}</span></td>
+    <td class="num">${cp0Badge(d.cp0pct,d.revBy)}</td>
     <td class="num">${d.ads?fmtVND(d.ads):'<span style="color:var(--text3)">—</span>'}</td>
     <td class="num">${fmtVND(d.ams)}</td>
     <td class="num"><span class="badge ${gmClass(d.cp1pct)}">${fmtPct(d.cp1pct)}</span></td>
@@ -1902,7 +2014,7 @@ function renderDayTable() {
     <td class="num"><strong>${fmtVND(tCogs)}</strong></td>
     <td class="num"><strong>${fmtVND(tProfit)}</strong></td>
     <td class="num"><span class="badge ${gmClass(tGM)}">${fmtPct(tGM)}</span></td>
-    <td class="num"><span class="badge ${gmClass(tCp0pct)}">${fmtPct(tCp0pct)}</span></td>
+    <td class="num"><strong>${fmtPct(tCp0pct)}</strong></td>
     <td class="num"><strong>${fmtVND(tAds)}</strong></td>
     <td class="num"><strong>${fmtVND(tAms)}</strong></td>
     <td class="num"><span class="badge ${gmClass(tCp1pct)}">${fmtPct(tCp1pct)}</span></td>
@@ -1920,11 +2032,12 @@ function groupBySKU(data) {
       map[k]={
         sku:r.sku, product:r.product,
         platform: multiPlatform ? '' : r.platform,
-        platforms: new Set(),
+        platforms: new Set(), revBy: {},
         qty:0, revenue:0, cogs:0, profit:0, fee:0
       };
     }
     map[k].platforms.add(r.platform);
+    map[k].revBy[r.platform]=(map[k].revBy[r.platform]||0)+r.revenue;
     map[k].qty+=r.qty; map[k].revenue+=r.revenue;
     map[k].cogs+=r.cogs; map[k].profit+=r.revenue-r.cogs;
     map[k].fee+=r.platform_fee;
@@ -1995,7 +2108,7 @@ function renderSKUTable() {
     <td class="num">${fmtVND(s.cogs)}</td><td class="num">${fmtVND(s.profit)}</td>
     <td class="num"><span class="badge ${gmClass(s.gm)}">${fmtPct(s.gm)}</span></td>
     <td class="num">${fmtVND(s.fee)}</td>
-    <td class="num"><span class="badge ${gmClass(s.cp0pct)}">${fmtPct(s.cp0pct)}</span></td>
+    <td class="num">${cp0Badge(s.cp0pct,s.revBy)}</td>
     <td class="num" style="border-left:1px solid var(--border2);color:var(--text3)">${hasPrev?fmtVND(s.prev_qty):'—'}</td>
     <td class="num" style="color:var(--text3)">${hasPrev?fmtVND(s.prev_revenue):'—'}</td>
     <td class="num">${chgBadge(s.qty_chg, hasPrev)}</td>
@@ -2019,7 +2132,7 @@ function renderSKUTable() {
     <td class="num"><strong>${fmtVND(tProfit)}</strong></td>
     <td class="num"><span class="badge ${gmClass(tGM)}">${fmtPct(tGM)}</span></td>
     <td class="num"><strong>${fmtVND(tFee)}</strong></td>
-    <td class="num"><span class="badge ${gmClass(tCp0pct)}">${fmtPct(tCp0pct)}</span></td>
+    <td class="num"><strong>${fmtPct(tCp0pct)}</strong></td>
     <td class="num" style="border-left:1px solid var(--border2);color:var(--text3)"><strong>${fmtVND(tPrevQty)}</strong></td>
     <td class="num" style="color:var(--text3)"><strong>${fmtVND(tPrevRev)}</strong></td>
     <td class="num">${chgBadge(tQtyChg, tPrevQty>0)}</td>
@@ -2029,7 +2142,7 @@ function renderSKUTable() {
 
 function sortTable(tbl,key) {
   if(sortState[tbl].key===key) sortState[tbl].dir*=-1;
-  else{sortState[tbl].key=key;sortState[tbl].dir=-1;}
+  else{sortState[tbl].key=key;sortState[tbl].dir=1;}
   if(tbl==='day') renderDayTable(); else if(tbl==='cat') renderCatTable(); else renderSKUTable();
 }
 
@@ -2038,15 +2151,16 @@ function groupByCategory(data) {
   const map = {};
   data.forEach(r => {
     const k = getCategory(r.sku);
-    if (!map[k]) map[k] = {category:k, qty:0, revenue:0, cogs:0, fee:0, orderSet:new Set()};
+    if (!map[k]) map[k] = {category:k, revBy:{}, qty:0, revenue:0, cogs:0, fee:0, orderSet:new Set()};
     const c = map[k];
     c.qty += r.qty; c.revenue += r.revenue; c.cogs += r.cogs; c.fee += r.platform_fee;
+    c.revBy[r.platform] = (c.revBy[r.platform]||0) + r.revenue;
     c.orderSet.add(r.platform + '|' + r.order_id);
   });
   const tRev = Object.values(map).reduce((s,c)=>s+c.revenue,0);
   return Object.values(map).map(c => {
     const cp0 = c.revenue - c.cogs - c.fee;
-    return {category:c.category, qty:c.qty, revenue:c.revenue, cogs:c.cogs, fee:c.fee, cp0,
+    return {category:c.category, revBy:c.revBy, qty:c.qty, revenue:c.revenue, cogs:c.cogs, fee:c.fee, cp0,
       gm: c.revenue>0 ? (c.revenue-c.cogs)/c.revenue : 0,
       cp0pct: c.revenue>0 ? cp0/c.revenue : 0,
       share: tRev>0 ? c.revenue/tRev : 0,
@@ -2092,7 +2206,7 @@ function renderCatTable() {
     <td class="num"><span class="badge ${gmClass(c.gm)}">${fmtPct(c.gm)}</span></td>
     <td class="num">${fmtVND(c.fee)}</td>
     <td class="num">${fmtVND(c.cp0)}</td>
-    <td class="num"><span class="badge ${gmClass(c.cp0pct)}">${fmtPct(c.cp0pct)}</span></td>
+    <td class="num">${cp0Badge(c.cp0pct,c.revBy)}</td>
     <td class="num">${c.orders.toLocaleString()}</td>
   </tr>`).join('');
   const t = cats.reduce((s,c)=>({qty:s.qty+c.qty,revenue:s.revenue+c.revenue,cogs:s.cogs+c.cogs,fee:s.fee+c.fee}),{qty:0,revenue:0,cogs:0,fee:0});
@@ -2109,7 +2223,7 @@ function renderCatTable() {
     <td class="num"><span class="badge ${gmClass(tGm)}">${fmtPct(tGm)}</span></td>
     <td class="num"><strong>${fmtVND(t.fee)}</strong></td>
     <td class="num"><strong>${fmtVND(tCp0)}</strong></td>
-    <td class="num"><span class="badge ${gmClass(tCp0pct)}">${fmtPct(tCp0pct)}</span></td>
+    <td class="num"><strong>${fmtPct(tCp0pct)}</strong></td>
     <td class="num"><strong>${tOrd.toLocaleString()}</strong></td></tr>`;
 }
 
