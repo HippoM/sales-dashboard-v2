@@ -180,6 +180,13 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .yr-table th.cur{color:var(--blue)}.yr-table td.cur{background:rgba(55,138,221,0.06)}
 .yr-table td.fut{color:var(--text3);font-style:italic}
 .yr-table td.yt,.yr-table th.yt{border-left:0.5px solid var(--border2);font-weight:600}
+/* Tinh thanh */
+.prov-table th,.prov-table td{padding:7px 9px}
+.prov-table th.r{text-align:right}
+.prov-table .gl{border-left:0.5px solid var(--border2)}
+.prov-table .pv{color:var(--text3)}
+.reg-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px}
+.prov-table tr.mute td{color:var(--text3)}
 .fc-x{border:none;background:none;color:var(--text3);cursor:pointer;font-size:14px;padding:0 4px}.fc-x:hover{color:var(--red)}
 </style>
 </head>
@@ -299,6 +306,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <button class="tab active" onclick="switchTab('gm')">Gross Margin theo ngày</button>
   <button class="tab" onclick="switchTab('sku')">Break down theo SKU</button>
   <button class="tab" onclick="switchTab('cat')">Break down theo Category</button>
+  <button class="tab" onclick="switchTab('prov')">Đơn theo tỉnh thành</button>
   <button class="tab" onclick="switchTab('ads')">Ads &amp; Forecast</button>
 </div>
 
@@ -432,6 +440,74 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   </div>
 </div>
 
+<!-- Page Tinh thanh -->
+<div id="page-prov" class="page">
+  <div class="card" id="provSetup" style="display:none;border-left:3px solid var(--amber)"></div>
+  <div id="provBody">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:6px">Theo miền, so với cùng kỳ tháng trước</div>
+    <div class="cp0-legend" id="provNote" style="margin:0 0 10px"></div>
+    <div class="tbl-wrap"><table id="regTable" class="prov-table">
+        <thead><tr>
+          <th>Miền</th>
+          <th class="r gl">Số đơn</th>
+          <th class="r pv">T.trước</th>
+          <th class="r">Δ đơn</th>
+          <th class="r gl">Doanh thu</th>
+          <th class="r pv">T.trước</th>
+          <th class="r">Δ DT</th>
+          <th class="r gl" title="Doanh thu / tổng doanh thu của các đơn có tỉnh thành">Tỷ trọng</th>
+          <th class="r pv">T.trước</th>
+          <th class="r">Δ điểm %</th>
+          <th class="r gl">DT/đơn</th>
+          <th class="r pv">T.trước</th>
+          <th class="r">Δ DT/đơn</th>
+        </tr></thead>
+        <tbody></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:6px">Tỷ trọng doanh thu theo miền, từng tuần</div>
+    <div class="cp0-legend" id="provWeekNote" style="margin:0 0 10px"></div>
+    <div class="chart-wrap" style="height:260px"><canvas id="provChart" role="img" aria-label="Tỷ trọng doanh thu ba miền theo tuần"></canvas></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div class="card-title" style="margin:0">Chi tiết theo tỉnh thành</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="quick-btns">
+          <button class="quick-btn reg-btn active" data-reg="" onclick="setProvRegion('')">Tất cả</button>
+          <button class="quick-btn reg-btn" data-reg="Bắc" onclick="setProvRegion('Bắc')">Miền Bắc</button>
+          <button class="quick-btn reg-btn" data-reg="Trung" onclick="setProvRegion('Trung')">Miền Trung</button>
+          <button class="quick-btn reg-btn" data-reg="Nam" onclick="setProvRegion('Nam')">Miền Nam</button>
+        </div>
+        <button class="btn" onclick="exportProvince()" title="Sheet 1: theo miền. Sheet 2: theo tỉnh thành">↓ Export</button>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table id="provTable" class="prov-table">
+        <thead><tr>
+          <th onclick="sortTable('prov','name')">Tỉnh thành ↕</th>
+          <th onclick="sortTable('prov','region')">Miền ↕</th>
+          <th onclick="sortTable('prov','orders')" class="r gl">Số đơn ↕</th>
+          <th onclick="sortTable('prov','pOrders')" class="r pv">T.trước ↕</th>
+          <th onclick="sortTable('prov','dOrders')" class="r">Δ đơn ↕</th>
+          <th onclick="sortTable('prov','rev')" class="r gl">Doanh thu ↕</th>
+          <th onclick="sortTable('prov','pRev')" class="r pv">T.trước ↕</th>
+          <th onclick="sortTable('prov','dRev')" class="r">Δ DT ↕</th>
+          <th onclick="sortTable('prov','share')" class="r gl" title="Doanh thu / tổng doanh thu của các đơn có tỉnh thành">Tỷ trọng ↕</th>
+          <th onclick="sortTable('prov','pShare')" class="r pv">T.trước ↕</th>
+          <th onclick="sortTable('prov','dShare')" class="r">Δ điểm % ↕</th>
+          <th onclick="sortTable('prov','aov')" class="r gl">DT/đơn ↕</th>
+          <th onclick="sortTable('prov','pAov')" class="r pv">T.trước ↕</th>
+          <th onclick="sortTable('prov','dAov')" class="r">Δ DT/đơn ↕</th>
+        </tr></thead>
+        <tbody></tbody>
+        <tfoot id="provFoot"></tfoot>
+    </table></div>
+  </div>
+  </div>
+</div>
+
 <!-- Page Ads & Forecast -->
 <div id="page-ads" class="page">
   <div class="card">
@@ -514,8 +590,8 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 
 // ── STATE ─────────────────────────────────────────────────────
 let allData = [], filteredData = [];
-let gmChart, revChart, skuChart, catChart;
-let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:1}, cat:{key:'revenue',dir:1}};
+let gmChart, revChart, skuChart, catChart, provChart;
+let sortState = {day:{key:'date',dir:-1}, sku:{key:'revenue',dir:1}, cat:{key:'revenue',dir:1}, prov:{key:'rev',dir:1}};
 let activePlatforms = new Set(['T2C Mall','K2C Mall','TikTok','Sỉ','Toky Shopee','Toky TikTok','Elmich Shopee','Elmich TikTok','Top Value']);
 let activeBrands = new Set(['LocknLock','Elmich','Tactflow','Tefal','']);
 let configVisible = false;   // mac dinh an vung cai dat Supabase, bam ⚙️ tren topbar de mo
@@ -1472,7 +1548,7 @@ async function fetchMonth(ym) {
   const [y, m] = ym.split('-').map(Number);
   const nDays = new Date(y, m, 0).getDate();
   const BATCH = 1000;
-  const COLS = 'order_id,order_date,platform,sku,product_name,qty,revenue,cogs,gross_profit,gm_pct,cogs_with_gift,gross_profit_with_gift,gm_pct_with_gift,status,brand,platform_fee,ams';
+  const COLS = 'order_id,order_date,platform,sku,product_name,qty,revenue,cogs,gross_profit,gm_pct,cogs_with_gift,gross_profit_with_gift,gm_pct_with_gift,status,brand,platform_fee,ams' + (hasProvince ? ',province' : '');
   const getPage = async (day, offset) => {
     const url = `${sbUrl()}/rest/v1/orders?select=${COLS}&order_date=eq.${day}&order=id.asc&offset=${offset}&limit=${BATCH}`;
     for (let attempt = 1; ; attempt++) {
@@ -1528,6 +1604,7 @@ function parseRows(rows) {
       brand:      r.brand        || '',
       platform_fee: +r.platform_fee || 0,
       ams:          +r.ams          || 0,
+      province:     r.province      || '',
     };
   }).filter(r => r.order_date);
 }
@@ -1578,6 +1655,12 @@ async function loadData() {
       months.push(ym);
       cur.setMonth(cur.getMonth() + 1);
     }
+
+    // Cot province chua co (chua chay supabase_province.sql) -> van tai binh thuong, chi tab Tinh thanh bao thieu
+    const hadProvince = hasProvince;
+    const pRes = await fetch(`${sbUrl()}/rest/v1/orders?select=province&limit=1`, {headers: {'apikey': sbKey(), 'Authorization': `Bearer ${sbKey()}`}});
+    hasProvince = pRes.ok;
+    if (hasProvince && !hadProvince) Object.keys(cache).forEach(k => delete cache[k]);
 
     let allRows = [];
     for (const ym of months) {
@@ -1731,7 +1814,7 @@ function applyFilters() {
 function renderAll() {
   renderMetrics(); renderGMChart(); renderRevChart();
   renderDayTable(); renderSKUChart(); renderSKUTable();
-  renderCatChart(); renderCatTable();
+  renderCatChart(); renderCatTable(); renderProvince();
   if (document.getElementById('page-ads').classList.contains('active')) { updateAdsTotals(); renderForecast(); }
 }
 
@@ -2166,7 +2249,7 @@ function renderSKUTable() {
 function sortTable(tbl,key) {
   if(sortState[tbl].key===key) sortState[tbl].dir*=-1;
   else{sortState[tbl].key=key;sortState[tbl].dir=1;}
-  if(tbl==='day') renderDayTable(); else if(tbl==='cat') renderCatTable(); else renderSKUTable();
+  if(tbl==='day') renderDayTable(); else if(tbl==='cat') renderCatTable(); else if(tbl==='prov') renderProvTable(); else renderSKUTable();
 }
 
 // ── CATEGORY ──────────────────────────────────────────────────
@@ -2289,6 +2372,158 @@ function exportCategory() {
   XLSX.writeFile(wb, `Category_${levelName}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
+// ── TINH THANH ────────────────────────────────────────────────
+// Ten tinh da duoc process.py chuan hoa ve 34 tinh thanh hien hanh (tinh cu gop vao tinh moi).
+// >>> NHOM MIEN: muon chuyen tinh sang mien khac (vd Lam Dong ve Nam) thi doi cho trong danh sach nay.
+const PROV_REGION = {
+  'Bắc':   ['Hà Nội','Hải Phòng','Quảng Ninh','Bắc Ninh','Hưng Yên','Ninh Bình','Phú Thọ','Thái Nguyên','Lào Cai','Tuyên Quang','Lạng Sơn','Cao Bằng','Sơn La','Điện Biên','Lai Châu'],
+  'Trung': ['Thanh Hóa','Nghệ An','Hà Tĩnh','Quảng Trị','Huế','Đà Nẵng','Quảng Ngãi','Gia Lai','Đắk Lắk','Khánh Hòa','Lâm Đồng'],
+  'Nam':   ['TP. Hồ Chí Minh','Đồng Nai','Tây Ninh','Vĩnh Long','Đồng Tháp','An Giang','Cần Thơ','Cà Mau'],
+};
+const REGION_COLORS = {'Bắc':'#378ADD','Trung':'#E9B949','Nam':'#1D9E75'};
+const REGIONS = Object.keys(PROV_REGION);
+const provToRegion = {};
+REGIONS.forEach(g => PROV_REGION[g].forEach(p => provToRegion[p] = g));
+var hasProvince = false;   // bang orders da co cot province chua
+let provRegion = '';       // loc mien o bang chi tiet
+
+// Gom theo khoa -> so don (dem don duy nhat) + doanh thu
+function provAgg(data, keyFn) {
+  const m = {};
+  data.forEach(r => {
+    const k = keyFn(r); if (k == null) return;
+    const x = m[k] = m[k] || {set:new Set(), rev:0};
+    x.set.add(orderKey(r)); x.rev += r.revenue;
+  });
+  return m;
+}
+function provRow(name, cur, prev, tCur, tPrev) {
+  const o = cur ? cur.set.size : 0, po = prev ? prev.set.size : 0, rev = cur ? cur.rev : 0, pRev = prev ? prev.rev : 0;
+  const d = (a, b) => b > 0 ? (a - b) / b : null;
+  const aov = o ? rev/o : 0, pAov = po ? pRev/po : 0;
+  const share = tCur > 0 ? rev/tCur : 0, pShare = tPrev > 0 ? pRev/tPrev : 0;
+  return {name, orders:o, pOrders:po, dOrders:d(o,po), rev, pRev, dRev:d(rev,pRev),
+          share, pShare, dShare: tPrev > 0 ? share - pShare : null, aov, pAov, dAov: o ? d(aov,pAov) : null};
+}
+// Du lieu cua ca tab: 3 mien, tung tinh, phan khong co tinh, tong
+function provData() {
+  const cur = filteredData, prev = window._prevFilteredData || [];
+  const known = r => provToRegion[r.province];
+  const sum = d => d.reduce((s,r) => s + r.revenue, 0);
+  const tC = sum(cur.filter(known)), tP = sum(prev.filter(known));
+  const rc = provAgg(cur, r => known(r) || '-'), rp = provAgg(prev, r => known(r) || '-');
+  const pc = provAgg(cur, r => known(r) ? r.province : null), pp = provAgg(prev, r => known(r) ? r.province : null);
+  const kc = provAgg(cur, r => known(r) ? 'x' : null), kp = provAgg(prev, r => known(r) ? 'x' : null);
+  const ac = provAgg(cur, () => 'x'), ap = provAgg(prev, () => 'x');
+  return {
+    hasPrev: prev.length > 0,
+    regions: REGIONS.map(g => provRow(g, rc[g], rp[g], tC, tP)),
+    provinces: [...new Set([...Object.keys(pc), ...Object.keys(pp)])].map(p => ({...provRow(p, pc[p], pp[p], tC, tP), region: provToRegion[p]})),
+    known: provRow('Cộng đơn có tỉnh thành', kc.x, kp.x, tC, tP),
+    none: provRow('Không có tỉnh thành', rc['-'], rp['-'], 0, 0),
+    all: provRow('Tổng cộng', ac.x, ap.x, 0, 0),
+  };
+}
+function provCells(x, hasPrev, noShare) {
+  const n = v => fmtVND(Math.round(v)), dash = '—';
+  const pct = v => v == null ? '<span style="color:var(--text3)">—</span>' : chgBadge(v, true);
+  const pp = v => { if (v == null || noShare) return dash;
+    const c = v > 0.0005 ? '#1D9E75' : v < -0.0005 ? '#E24B4A' : 'var(--text3)';
+    return `<span style="font-size:11px;font-weight:600;color:${c}">${v>=0?'+':''}${(v*100).toFixed(2)}</span>`; };
+  const td = (v, k='') => `<td class="num ${k}">${v}</td>`, p = v => hasPrev ? v : dash;
+  return td(n(x.orders),'gl') + td(p(n(x.pOrders)),'pv') + td(pct(hasPrev ? x.dOrders : null))
+       + td(n(x.rev),'gl') + td(p(n(x.pRev)),'pv') + td(pct(hasPrev ? x.dRev : null))
+       + td(noShare ? dash : fmtPct(x.share),'gl') + td(noShare ? dash : p(fmtPct(x.pShare)),'pv') + td(hasPrev ? pp(x.dShare) : dash)
+       + td(n(x.aov),'gl') + td(p(n(x.pAov)),'pv') + td(pct(hasPrev ? x.dAov : null));
+}
+const regDot = g => `<span class="reg-dot" style="background:${REGION_COLORS[g]}"></span>`;
+
+function renderProvince() {
+  if (!document.getElementById('page-prov').classList.contains('active')) return;
+  const setup = document.getElementById('provSetup'), body = document.getElementById('provBody');
+  const filled = hasProvince && allData.some(r => r.province);
+  setup.style.display = filled || !allData.length ? 'none' : '';
+  body.style.display = filled ? '' : 'none';
+  if (!filled) {
+    setup.innerHTML = hasProvince
+      ? 'Đã có cột tỉnh thành nhưng chưa có dữ liệu. Chạy <b>run.bat</b> với bản <b>process.py</b> mới để nạp tỉnh thành từ file đơn hàng.'
+      : 'Chưa có cột tỉnh thành trên Supabase. Chạy <b>supabase_province.sql</b> trong SQL Editor, sau đó chạy <b>run.bat</b> với bản <b>process.py</b> mới.';
+    return;
+  }
+  const D = provData(), hp = D.hasPrev;
+  const f = s => s ? s.split('-').reverse().join('/') : '';
+  document.getElementById('provNote').innerHTML =
+    (hp ? `Kỳ so sánh: <b>${f(window._prevFromStr)} – ${f(window._prevToStr)}</b>. ` : 'Chưa đủ dữ liệu kỳ trước để so sánh. ')
+    + 'Tỷ trọng tính trên các đơn có tỉnh thành. Đơn Sỉ và Top Value không có tỉnh trong file nên để riêng.';
+  document.querySelector('#regTable tbody').innerHTML =
+    D.regions.map(x => `<tr><td style="font-weight:600">${regDot(x.name)}Miền ${x.name}</td>${provCells(x,hp)}</tr>`).join('')
+    + `<tr class="summary-row"><td>${D.known.name}</td>${provCells(D.known,hp)}</tr>`
+    + (D.none.orders || D.none.pOrders ? `<tr class="mute"><td>${D.none.name}</td>${provCells(D.none,hp,true)}</tr><tr class="mute"><td>${D.all.name}</td>${provCells(D.all,hp,true)}</tr>` : '');
+  renderProvChart(); renderProvTable();
+}
+
+function renderProvTable() {
+  const D = provData(), {key,dir} = sortState.prov;
+  const rows = D.provinces.filter(x => !provRegion || x.region === provRegion);
+  rows.sort((a,b) => { const av=a[key], bv=b[key];
+    if (typeof av === 'string') return dir*av.localeCompare(bv,'vi');
+    return dir*((bv ?? -Infinity) - (av ?? -Infinity)) || b.rev - a.rev; });
+  document.querySelector('#provTable tbody').innerHTML = rows.map(x =>
+    `<tr><td style="font-weight:500">${x.name}</td><td>${regDot(x.region)}${x.region}</td>${provCells(x,D.hasPrev)}</tr>`).join('');
+  const t = provRegion ? D.regions.find(x => x.name === provRegion) : D.known;
+  document.getElementById('provFoot').innerHTML =
+    `<tr class="summary-row"><td>${provRegion ? 'Cộng miền ' + provRegion : 'Tổng cộng'}</td><td></td>${provCells(t,D.hasPrev)}</tr>`;
+}
+function setProvRegion(g) {
+  provRegion = g;
+  document.querySelectorAll('.reg-btn').forEach(b => b.classList.toggle('active', b.dataset.reg === g));
+  renderProvTable();
+}
+
+// Ty trong 3 mien theo tuan (thu 2 - chu nhat), theo Shop / Brand dang chon, KHONG phu thuoc khoang ngay.
+// Bat dau tu tuan ma moi shop dang chon deu da co du lieu, de ty trong khong lech vi thieu shop.
+function renderProvChart() {
+  const d = allData.filter(r => provToRegion[r.province] && activePlatforms.has(r.platform) && activeBrands.has(r.brand));
+  const first = {}, vol = {};
+  d.forEach(r => { vol[r.platform] = (vol[r.platform]||0) + r.revenue; if (!first[r.platform] || r.order_date < first[r.platform]) first[r.platform] = r.order_date; });
+  const tot = Object.values(vol).reduce((a,b)=>a+b,0);
+  const start = Object.keys(first).filter(p => vol[p] >= tot*0.002).reduce((m,p) => !m || first[p] > m ? first[p] : m, null);
+  const monday = x => new Date(x.getFullYear(), x.getMonth(), x.getDate() - (x.getDay()+6)%7);
+  const W = {};
+  d.forEach(r => { const w = monday(r.order_date); if (w < start) return;
+    const k = dateStr(w); (W[k] = W[k] || {})[provToRegion[r.province]] = (W[k][provToRegion[r.province]]||0) + r.revenue; });
+  const ks = Object.keys(W).sort(), last = d.reduce((m,r) => !m || r.order_date > m ? r.order_date : m, null);
+  const sum = k => REGIONS.reduce((s,g) => s + (W[k][g]||0), 0), dm = x => `${x.getDate()}/${x.getMonth()+1}`;
+  const end = k => { const a = new Date(k+'T00:00:00'), b = new Date(a.getFullYear(), a.getMonth(), a.getDate()+6); return b > last ? last : b; };
+  if (provChart) provChart.destroy();
+  provChart = null;
+  document.getElementById('provWeekNote').textContent = ks.length
+    ? 'Theo shop và brand đang chọn, không phụ thuộc khoảng ngày. Bắt đầu từ tuần mà mọi shop đang chọn đều có dữ liệu.' : 'Chưa đủ dữ liệu theo tuần.';
+  if (!ks.length) return;
+  provChart = new Chart(document.getElementById('provChart'), {
+    type:'bar',
+    data:{labels:ks.map(k => `${dm(new Date(k+'T00:00:00'))}–${dm(end(k))}`),
+      datasets:REGIONS.map(g => ({label:'Miền '+g, data:ks.map(k => (W[k][g]||0)/sum(k)*100), backgroundColor:REGION_COLORS[g], borderWidth:0}))},
+    options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,position:'top',labels:{font:{size:11},boxWidth:10}},
+        tooltip:{callbacks:{label:c => ` ${c.dataset.label}: ${c.raw.toFixed(1)}% (${fmtVND(Math.round(W[ks[c.dataIndex]][REGIONS[c.datasetIndex]]||0))})`}}},
+      scales:{x:{stacked:true,ticks:{font:{size:11}},grid:{display:false}},
+              y:{stacked:true,max:100,ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(128,128,128,0.1)'}}}}
+  });
+}
+
+function exportProvince() {
+  const D = provData(), hp = D.hasPrev;
+  const H = ['Số đơn','Số đơn T.trước','Δ đơn','Doanh thu','Doanh thu T.trước','Δ DT','Tỷ trọng','Tỷ trọng T.trước','Δ tỷ trọng (điểm)','DT/đơn','DT/đơn T.trước','Δ DT/đơn'];
+  const v = (x, ns) => [x.orders, hp?x.pOrders:'', hp?x.dOrders??'':'', x.rev, hp?x.pRev:'', hp?x.dRev??'':'', ns?'':x.share, ns||!hp?'':x.pShare, ns||!hp?'':x.dShare??'', x.aov, hp?x.pAov:'', hp?x.dAov??'':''];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Miền',...H], ...D.regions.map(x=>['Miền '+x.name,...v(x)]),
+    [D.known.name,...v(D.known)], [D.none.name,...v(D.none,1)], [D.all.name,...v(D.all,1)]]), 'Theo mien');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tỉnh thành','Miền',...H],
+    ...D.provinces.sort((a,b)=>b.rev-a.rev).map(x=>[x.name,x.region,...v(x)])]), 'Theo tinh thanh');
+  XLSX.writeFile(wb, `Tinh_thanh_${document.getElementById('dateFrom').value}_${document.getElementById('dateTo').value}.xlsx`);
+}
+
 function exportTongHop() {
   const bySkuFiltered={};
   filteredData.forEach(r=>{
@@ -2394,12 +2629,14 @@ function exportCSV(type) {
 }
 
 function switchTab(t) {
-  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&t==='gm')||(i===1&&t==='sku')||(i===2&&t==='cat')||(i===3&&t==='ads')));
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',['gm','sku','cat','prov','ads'][i]===t));
   document.getElementById('page-gm').classList.toggle('active',t==='gm');
   document.getElementById('page-sku').classList.toggle('active',t==='sku');
   document.getElementById('page-cat').classList.toggle('active',t==='cat');
+  document.getElementById('page-prov').classList.toggle('active',t==='prov');
   document.getElementById('page-ads').classList.toggle('active',t==='ads');
   if(t==='cat'){ renderCatChart(); renderCatTable(); }
+  if(t==='prov') renderProvince();
   if(t==='ads'){ if(!adsGridDirty()) renderAdsGrid(); renderForecast(); }
 }
 function setStatus(msg,type='') {
